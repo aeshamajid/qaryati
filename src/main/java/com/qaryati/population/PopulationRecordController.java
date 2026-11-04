@@ -39,4 +39,10 @@ public class PopulationRecordController {
                                            @Valid @RequestBody PopulationRecordRequest request) {
         return service.update(villageId, id, request);
     }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable Long villageId, @PathVariable Long id) {
+        service.delete(villageId, id);
+    }
 }

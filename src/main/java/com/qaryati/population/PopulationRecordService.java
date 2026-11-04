@@ -3,6 +3,7 @@ package com.qaryati.population;
 import com.qaryati.content.VillageGuard;
 import com.qaryati.source.Source;
 import com.qaryati.source.SourceRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,7 +55,7 @@ public class PopulationRecordService {
         PopulationRecord record = new PopulationRecord();
         record.setVillageId(villageId);
         apply(record, request, source);
-        return PopulationRecordResponse.from(repository.save(record));
+        return PopulationRecordResponse.from(saveOrConflict(record));
     }
 
     @Transactional
@@ -70,7 +71,13 @@ public class PopulationRecordService {
 
         apply(record, request, source);
         record.markPendingReview();
-        return PopulationRecordResponse.from(repository.save(record));
+        return PopulationRecordResponse.from(saveOrConflict(record));
+    }
+
+    @Transactional
+    public void delete(Long villageId, Long id) {
+        PopulationRecord record = findRecord(villageId, id);
+        repository.delete(record);
     }
 
     private void apply(PopulationRecord record, PopulationRecordRequest request, Source source) {
@@ -78,6 +85,18 @@ public class PopulationRecordService {
         record.setPopulationCount(request.populationCount());
         record.setRecordType(request.recordType());
         record.setSource(source);
+    }
+
+    /**
+     * The service check above handles the normal case, but two concurrent requests can both pass it.
+     * The database unique constraint (V30) is the final guard, so its violation is reported as 409.
+     */
+    private PopulationRecord saveOrConflict(PopulationRecord record) {
+        try {
+            return repository.saveAndFlush(record);
+        } catch (DataIntegrityViolationException ex) {
+            throw duplicate();
+        }
     }
 
     private PopulationRecord findRecord(Long villageId, Long id) {
