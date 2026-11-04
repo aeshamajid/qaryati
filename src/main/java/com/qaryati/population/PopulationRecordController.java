@@ -1,0 +1,42 @@
+package com.qaryati.population;
+
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/v1/villages/{villageId}/population-records")
+public class PopulationRecordController {
+
+    private final PopulationRecordService service;
+
+    public PopulationRecordController(PopulationRecordService service) {
+        this.service = service;
+    }
+
+    @GetMapping
+    public List<PopulationRecordResponse> getHistory(@PathVariable Long villageId) {
+        return service.getHistory(villageId);
+    }
+
+    @GetMapping("/{id}")
+    public PopulationRecordResponse getById(@PathVariable Long villageId, @PathVariable Long id) {
+        return service.getById(villageId, id);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public PopulationRecordResponse create(@PathVariable Long villageId,
+                                           @Valid @RequestBody PopulationRecordRequest request) {
+        return service.create(villageId, request);
+    }
+
+    @PutMapping("/{id}")
+    public PopulationRecordResponse update(@PathVariable Long villageId,
+                                           @PathVariable Long id,
+                                           @Valid @RequestBody PopulationRecordRequest request) {
+        return service.update(villageId, id, request);
+    }
+}
