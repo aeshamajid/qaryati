@@ -8,9 +8,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
+import org.springframework.data.jpa.domain.Specification;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import java.util.Set;
 
 @Service
 public class VillageService {
@@ -36,6 +41,74 @@ public class VillageService {
                 .map(this::toResponse)
                 .toList();
     }
+
+
+
+    // Search, filter, sort and paginate villages
+    @Transactional(readOnly = true)
+    public Page<VillageResponse> searchVillages(
+            String search,
+            Long governorateId,
+            String status,
+            int page,
+            int size,
+            String sortBy,
+            String direction) {
+
+        // Validate pagination values
+        if (page < 0 || size < 1 || size > 100) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Page must be >= 0 and size must be between 1 and 100"
+            );
+        }
+
+        // Only allow sorting by supported fields
+        Set<String> allowedSortFields = Set.of(
+                "id",
+                "nameAr",
+                "nameEn",
+                "createdAt",
+                "updatedAt"
+        );
+
+        if (!allowedSortFields.contains(sortBy)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid sortBy field"
+            );
+        }
+
+        // Validate sorting direction
+        if (!direction.equalsIgnoreCase("asc")
+                && !direction.equalsIgnoreCase("desc")) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Direction must be asc or desc"
+            );
+        }
+
+        Sort.Direction sortDirection =
+                Sort.Direction.fromString(direction);
+
+        Sort sort = Sort.by(sortDirection, sortBy)
+                .and(Sort.by(Sort.Direction.ASC, "id"));
+
+        Pageable pageable = PageRequest.of(page, size, sort);
+
+        // Combine search and filtering conditions
+        Specification<Village> specification =
+                Specification.allOf(
+                        VillageSpecification.hasName(search),
+                        VillageSpecification.hasGovernorate(governorateId),
+                        VillageSpecification.hasVerificationStatus(status)
+                );
+
+        return villageRepository.findAll(specification, pageable)
+                .map(this::toResponse);
+    }
+
+
 
     // GET village by ID
     @Transactional(readOnly = true)
