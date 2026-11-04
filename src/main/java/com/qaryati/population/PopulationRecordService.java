@@ -1,5 +1,6 @@
 package com.qaryati.population;
 
+import com.qaryati.content.VillageGuard;
 import com.qaryati.source.Source;
 import com.qaryati.source.SourceRepository;
 import org.springframework.http.HttpStatus;
@@ -15,16 +16,19 @@ public class PopulationRecordService {
 
     private final PopulationRecordRepository repository;
     private final SourceRepository sourceRepository;
+    private final VillageGuard villageGuard;
 
     public PopulationRecordService(PopulationRecordRepository repository,
-                                   SourceRepository sourceRepository) {
+                                   SourceRepository sourceRepository,
+                                   VillageGuard villageGuard) {
         this.repository = repository;
         this.sourceRepository = sourceRepository;
+        this.villageGuard = villageGuard;
     }
 
     @Transactional(readOnly = true)
     public List<PopulationRecordResponse> getHistory(Long villageId) {
-        requireVillage(villageId);
+        villageGuard.requireExists(villageId);
         return repository.findByVillageIdOrderByReferenceYearAsc(villageId)
                 .stream()
                 .map(PopulationRecordResponse::from)
@@ -38,7 +42,7 @@ public class PopulationRecordService {
 
     @Transactional
     public PopulationRecordResponse create(Long villageId, PopulationRecordRequest request) {
-        requireVillage(villageId);
+        villageGuard.requireExists(villageId);
         validateYear(request.referenceYear());
         Source source = findSource(request.sourceId());
 
@@ -65,8 +69,7 @@ public class PopulationRecordService {
         }
 
         apply(record, request, source);
-        // An edited record must be reviewed again
-        record.setVerificationStatus("PENDING");
+        record.markPendingReview();
         return PopulationRecordResponse.from(repository.save(record));
     }
 
@@ -87,13 +90,6 @@ public class PopulationRecordService {
         return sourceRepository.findById(sourceId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "Source not found with id: " + sourceId));
-    }
-
-    private void requireVillage(Long villageId) {
-        if (!repository.villageExists(villageId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
-                    "Village not found with id: " + villageId);
-        }
     }
 
     private void validateYear(Integer year) {

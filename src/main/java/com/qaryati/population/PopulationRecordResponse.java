@@ -1,5 +1,7 @@
 package com.qaryati.population;
 
+import com.qaryati.content.VerificationStatus;
+
 public record PopulationRecordResponse(
         Long id,
         Long villageId,
@@ -8,7 +10,7 @@ public record PopulationRecordResponse(
         RecordType recordType,
         Long sourceId,
         String sourceTitle,
-        String verificationStatus
+        VerificationStatus verificationStatus
 ) {
 
     public static PopulationRecordResponse from(PopulationRecord record) {
