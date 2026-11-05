@@ -1,44 +1,41 @@
 
 package com.qaryati.village;
 
-import org.junit.jupiter.api.Test;
-import org.springframework.web.server.ResponseStatusException;
+import com.qaryati.governorate.Governorate;
+import com.qaryati.governorate.GovernorateRepository;
+import com.qaryati.source.SourceRepository;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
-
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
-
-import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.verify;
-import org.mockito.ArgumentCaptor;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
-import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
-import jakarta.persistence.criteria.Join;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.times;
+import jakarta.persistence.criteria.Root;
+
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+import org.springframework.test.util.ReflectionTestUtils;
+
 class VillageServiceTest {
+
+    // ==========================================
+    // PART 1: Pagination and Sorting Tests
+    // ==========================================
 
     @Test
     void shouldRejectNegativePageNumber() {
@@ -69,7 +66,6 @@ class VillageServiceTest {
 
         assertEquals(400, exception.getStatusCode().value());
     }
-
 
     @Test
     void shouldRejectPageSizeAbove100() {
@@ -115,6 +111,10 @@ class VillageServiceTest {
 
         assertEquals(400, exception.getStatusCode().value());
     }
+
+    // ==========================================
+    // PART 2: Search and Filtering Tests
+    // ==========================================
 
     @Test
     void shouldSearchVillagesByName() {
@@ -186,7 +186,10 @@ class VillageServiceTest {
         when(cb.lower(nameEn)).thenReturn(nameEn);
 
         Predicate predicate = mock(Predicate.class);
-        when(cb.like(any(), any(String.class))).thenReturn(predicate);
+
+        when(cb.like(any(), any(String.class)))
+                .thenReturn(predicate);
+
         when(cb.or(any(Predicate.class), any(Predicate.class)))
                 .thenReturn(predicate);
 
@@ -209,8 +212,11 @@ class VillageServiceTest {
         Predicate predicate = mock(Predicate.class);
 
         when(root.get("governorate")).thenReturn(governorate);
-        when(governorate.<Long>get("id")).thenReturn(governorateId);
-        when(cb.equal(governorateId, 1L)).thenReturn(predicate);
+        when(governorate.<Long>get("id"))
+                .thenReturn(governorateId);
+
+        when(cb.equal(governorateId, 1L))
+                .thenReturn(predicate);
 
         Predicate result = VillageSpecification
                 .hasGovernorate(1L)
@@ -234,6 +240,7 @@ class VillageServiceTest {
                 .thenReturn(statusPath);
 
         when(cb.upper(statusPath)).thenReturn(statusPath);
+
         when(cb.equal(statusPath, "PENDING"))
                 .thenReturn(predicate);
 
@@ -278,4 +285,293 @@ class VillageServiceTest {
         assertEquals(2, result.getSize());
     }
 
+    // ==========================================
+    // PART 3: Village CRUD and Validation Tests
+    // ==========================================
+
+    private VillageRequest validRequest() {
+        return new VillageRequest(
+                1L,
+                "عصيرة الشمالية",
+                "Asira ash-Shamaliya",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+    }
+
+    private VillageService createService(
+            VillageRepository villageRepository,
+            GovernorateRepository governorateRepository,
+            SourceRepository sourceRepository
+    ) {
+        return new VillageService(
+                villageRepository,
+                governorateRepository,
+                sourceRepository
+        );
+    }
+
+    @Test
+    void shouldRejectCreatingVillageWithInvalidGovernorate() {
+        VillageRepository villageRepository =
+                mock(VillageRepository.class);
+
+        GovernorateRepository governorateRepository =
+                mock(GovernorateRepository.class);
+
+        SourceRepository sourceRepository =
+                mock(SourceRepository.class);
+
+        when(governorateRepository.findById(1L))
+                .thenReturn(Optional.empty());
+
+        VillageService service = createService(
+                villageRepository,
+                governorateRepository,
+                sourceRepository
+        );
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.createVillage(validRequest())
+        );
+
+        assertEquals(400, exception.getStatusCode().value());
+        verify(villageRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void shouldRejectCreatingVillageWithInvalidSource() {
+        VillageRepository villageRepository =
+                mock(VillageRepository.class);
+
+        GovernorateRepository governorateRepository =
+                mock(GovernorateRepository.class);
+
+        SourceRepository sourceRepository =
+                mock(SourceRepository.class);
+
+        Governorate governorate = mock(Governorate.class);
+
+        when(governorateRepository.findById(1L))
+                .thenReturn(Optional.of(governorate));
+
+        when(sourceRepository.existsById(999L))
+                .thenReturn(false);
+
+        VillageRequest request = new VillageRequest(
+                1L,
+                "عصيرة الشمالية",
+                "Asira ash-Shamaliya",
+                null,
+                999L,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+
+        VillageService service = createService(
+                villageRepository,
+                governorateRepository,
+                sourceRepository
+        );
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.createVillage(request)
+        );
+
+        assertEquals(400, exception.getStatusCode().value());
+        verify(villageRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void shouldRejectLatitudeWithoutLongitude() {
+        VillageRepository villageRepository =
+                mock(VillageRepository.class);
+
+        GovernorateRepository governorateRepository =
+                mock(GovernorateRepository.class);
+
+        SourceRepository sourceRepository =
+                mock(SourceRepository.class);
+
+        Governorate governorate = mock(Governorate.class);
+
+        when(governorateRepository.findById(1L))
+                .thenReturn(Optional.of(governorate));
+
+        VillageRequest request = new VillageRequest(
+                1L,
+                "عصيرة الشمالية",
+                "Asira ash-Shamaliya",
+                null,
+                null,
+                null,
+                null,
+                null,
+                new BigDecimal("32.2500"),
+                null,
+                null,
+                null
+        );
+
+        VillageService service = createService(
+                villageRepository,
+                governorateRepository,
+                sourceRepository
+        );
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.createVillage(request)
+        );
+
+        assertEquals(400, exception.getStatusCode().value());
+        verify(villageRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void shouldReturn404WhenVillageDoesNotExist() {
+        VillageRepository villageRepository =
+                mock(VillageRepository.class);
+
+        when(villageRepository.findById(999L))
+                .thenReturn(Optional.empty());
+
+        VillageService service =
+                createService(villageRepository, null, null);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.getVillageById(999L)
+        );
+
+        assertEquals(404, exception.getStatusCode().value());
+    }
+
+    @Test
+    void shouldRejectUpdatingNonExistingVillage() {
+        VillageRepository villageRepository =
+                mock(VillageRepository.class);
+
+        when(villageRepository.findById(999L))
+                .thenReturn(Optional.empty());
+
+        VillageService service =
+                createService(villageRepository, null, null);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.updateVillage(999L, validRequest())
+        );
+
+        assertEquals(404, exception.getStatusCode().value());
+        verify(villageRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void shouldCreateVillageWithPendingStatus() {
+        VillageRepository villageRepository =
+                mock(VillageRepository.class);
+
+        GovernorateRepository governorateRepository =
+                mock(GovernorateRepository.class);
+
+        SourceRepository sourceRepository =
+                mock(SourceRepository.class);
+
+        Governorate governorate = mock(Governorate.class);
+        when(governorate.getId()).thenReturn(1L);
+
+        when(governorateRepository.findById(1L))
+                .thenReturn(Optional.of(governorate));
+
+        when(villageRepository.saveAndFlush(any(Village.class)))
+                .thenAnswer(invocation -> {
+                    Village village = invocation.getArgument(0);
+                    ReflectionTestUtils.setField(village, "id", 10L);
+                    return village;
+                });
+
+        VillageService service = createService(
+                villageRepository,
+                governorateRepository,
+                sourceRepository
+        );
+
+        VillageResponse response =
+                service.createVillage(validRequest());
+
+        assertEquals(10L, response.id());
+        assertEquals("PENDING", response.verificationStatus());
+        assertEquals("عصيرة الشمالية", response.nameAr());
+        assertEquals(1L, response.governorateId());
+
+        verify(villageRepository, times(1))
+                .saveAndFlush(any(Village.class));
+    }
+
+    @Test
+    void shouldUpdateVillageWithoutChangingCreatedAt() {
+        VillageRepository villageRepository =
+                mock(VillageRepository.class);
+
+        GovernorateRepository governorateRepository =
+                mock(GovernorateRepository.class);
+
+        SourceRepository sourceRepository =
+                mock(SourceRepository.class);
+
+        Governorate governorate = mock(Governorate.class);
+        when(governorate.getId()).thenReturn(1L);
+
+        LocalDateTime originalCreatedAt =
+                LocalDateTime.of(2026, 1, 1, 10, 0);
+
+        Village village = new Village();
+        ReflectionTestUtils.setField(village, "id", 10L);
+        village.setGovernorate(governorate);
+        village.setNameAr("الاسم القديم");
+        village.setNameEn("Old Name");
+        village.setVerificationStatus("PENDING");
+        ReflectionTestUtils.setField(village, "createdAt", originalCreatedAt);
+
+        when(villageRepository.findById(10L))
+                .thenReturn(Optional.of(village));
+
+        when(governorateRepository.findById(1L))
+                .thenReturn(Optional.of(governorate));
+
+        when(villageRepository.saveAndFlush(any(Village.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        VillageService service = createService(
+                villageRepository,
+                governorateRepository,
+                sourceRepository
+        );
+
+        VillageResponse response =
+                service.updateVillage(10L, validRequest());
+
+        assertEquals("عصيرة الشمالية", response.nameAr());
+        assertEquals("Asira ash-Shamaliya", response.nameEn());
+        assertEquals(originalCreatedAt, response.createdAt());
+        assertNotNull(response.updatedAt());
+
+        verify(villageRepository, times(1))
+                .saveAndFlush(any(Village.class));
+    }
 }
