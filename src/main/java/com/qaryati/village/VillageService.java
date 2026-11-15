@@ -179,6 +179,22 @@ public class VillageService {
         return toResponse(savedVillage);
     }
 
+
+    // DELETE - Delete an existing village
+    @Transactional
+    public void deleteVillage(Long id) {
+
+        Village village = villageRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Village not found"
+                ));
+
+        villageRepository.delete(village);
+        villageRepository.flush();
+    }
+
+
     // Check if a source exists
     private void validateSource(Long sourceId) {
         if (sourceId != null && !sourceRepository.existsById(sourceId)) {

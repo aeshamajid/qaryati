@@ -61,4 +61,13 @@ public class VillageController {
 
         return villageService.updateVillage(id, request);
     }
+
+
+    // DELETE - Delete a village by ID
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteVillage(@PathVariable Long id) {
+        villageService.deleteVillage(id);
+    }
+
 }
