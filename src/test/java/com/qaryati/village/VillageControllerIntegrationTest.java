@@ -225,4 +225,19 @@ class VillageControllerIntegrationTest {
         mockMvc.perform(get("/api/v1/villages/" + villageId))
                 .andExpect(status().isNotFound());
     }
+
+    // 20. Reject village creation without Arabic name
+    @Test
+    void createVillageWithoutArabicNameReturnsBadRequest() throws Exception {
+        mockMvc.perform(post("/api/v1/villages")
+                        .with(user("testuser"))
+                        .contentType("application/json")
+                        .content("""
+                        {
+                          "governorateId": 1,
+                          "nameEn": "Test Village"
+                        }
+                        """))
+                .andExpect(status().isBadRequest());
+    }
 }
