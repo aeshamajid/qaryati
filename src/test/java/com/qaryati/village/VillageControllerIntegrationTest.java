@@ -10,7 +10,11 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import com.qaryati.governorate.Governorate;
+import com.qaryati.governorate.GovernorateRepository;
+import org.springframework.transaction.annotation.Transactional;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -18,6 +22,8 @@ class VillageControllerIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+    @Autowired
+    private GovernorateRepository governorateRepository;
 
     // 1. GET all villages
     @Test
@@ -160,5 +166,63 @@ class VillageControllerIntegrationTest {
                         .contentType("application/json")
                         .content("{}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    // 17. DELETE without authentication
+    @Test
+    void deleteVillageWithoutAuthReturnsUnauthorized() throws Exception {
+        mockMvc.perform(delete("/api/v1/villages/1"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    // 18. DELETE nonexistent village
+    @Test
+    void deleteNonexistentVillageReturnsNotFound() throws Exception {
+        mockMvc.perform(delete("/api/v1/villages/999999999")
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("testuser")))
+                .andExpect(status().isNotFound());
+    }
+
+    // 19. DELETE village successfully
+    @Test
+    @Transactional
+    void deleteVillageSuccessfullyReturnsNoContent() throws Exception {
+
+        // Create a temporary governorate
+        Governorate governorate = new Governorate();
+        governorate.setNameAr("Test Governorate " + java.util.UUID.randomUUID());
+        governorate.setNameEn("Test Governorate");
+        governorate = governorateRepository.saveAndFlush(governorate);
+
+        // Create a temporary village
+        String requestBody = """
+        {
+          "governorateId": %d,
+          "nameAr": "Test Village",
+          "nameEn": "Test Village"
+        }
+        """.formatted(governorate.getId());
+
+        String response = mockMvc.perform(post("/api/v1/villages")
+                        .with(user("testuser"))
+                        .contentType("application/json")
+                        .content(requestBody))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        long villageId = new tools.jackson.databind.json.JsonMapper()                .readTree(response)
+                .get("id")
+                .asLong();
+
+        // Delete the created village
+        mockMvc.perform(delete("/api/v1/villages/" + villageId)
+                        .with(user("testuser")))
+                .andExpect(status().isNoContent());
+
+        // Verify the village no longer exists
+        mockMvc.perform(get("/api/v1/villages/" + villageId))
+                .andExpect(status().isNotFound());
     }
 }
