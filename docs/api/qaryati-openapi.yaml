@@ -88,18 +88,19 @@ components:
     ErrorResponse:
       type: object
       properties:
-        timestamp: { type: string, format: date-time }
-        status: { type: integer, example: 400 }
-        error: { type: string, example: Bad Request }
-        message: { type: string, example: Validation failed }
-        path: { type: string, example: /api/v1/villages/1/population-records }
+        timestamp: { nullable: true, type: string, format: date-time }
+        status: { nullable: true, type: integer, example: 400 }
+        error: { nullable: true, type: string, example: Bad Request }
+        message: { nullable: true, type: string, example: Validation failed }
+        path: { nullable: true, type: string, example: /api/v1/villages/1/population-records }
         fieldErrors:
+          nullable: true
           type: array
           items:
             type: object
             properties:
-              field: { type: string }
-              message: { type: string }
+              field: { nullable: true, type: string }
+              message: { nullable: true, type: string }
 
     VerificationStatus:
       type: string
@@ -108,21 +109,21 @@ components:
     Governorate:
       type: object
       properties:
-        id: { type: integer, format: int64 }
-        nameAr: { type: string }
-        nameEn: { type: string }
+        id: { nullable: true, type: integer, format: int64 }
+        nameAr: { nullable: true, type: string }
+        nameEn: { nullable: true, type: string }
 
     Source:
       type: object
       properties:
-        id: { type: integer, format: int64 }
-        title: { type: string }
-        publisher: { type: string }
-        sourceType: { type: string, example: GOVERNMENT_REPORT }
-        url: { type: string }
-        citationDetails: { type: string }
-        publicationYear: { type: integer }
-        accessedAt: { type: string, format: date }
+        id: { nullable: true, type: integer, format: int64 }
+        title: { nullable: true, type: string }
+        publisher: { nullable: true, type: string }
+        sourceType: { nullable: true, type: string, example: GOVERNMENT_REPORT }
+        url: { nullable: true, type: string }
+        citationDetails: { nullable: true, type: string }
+        publicationYear: { nullable: true, type: integer }
+        accessedAt: { nullable: true, type: string, format: date }
 
     VillageRequest:
       type: object
@@ -130,24 +131,24 @@ components:
       properties:
         governorateId: { type: integer, format: int64, example: 1 }
         nameAr: { type: string, maxLength: 150, example: بيتا }
-        nameEn: { type: string, maxLength: 150, example: Beita }
-        nameOrigin: { type: string }
-        identitySourceId: { type: integer, format: int64 }
-        nameOriginSourceId: { type: integer, format: int64 }
-        localAuthority: { type: string, maxLength: 150 }
-        administrativeSourceId: { type: integer, format: int64 }
-        latitude: { type: number, minimum: -90, maximum: 90, example: 32.142272 }
-        longitude: { type: number, minimum: -180, maximum: 180, example: 35.285658 }
-        locationDescription: { type: string }
-        locationSourceId: { type: integer, format: int64 }
+        nameEn: { nullable: true, type: string, maxLength: 150, example: Beita }
+        nameOrigin: { nullable: true, type: string }
+        identitySourceId: { nullable: true, type: integer, format: int64 }
+        nameOriginSourceId: { nullable: true, type: integer, format: int64 }
+        localAuthority: { nullable: true, type: string, maxLength: 150 }
+        administrativeSourceId: { nullable: true, type: integer, format: int64 }
+        latitude: { nullable: true, type: number, minimum: -90, maximum: 90, example: 32.142272 }
+        longitude: { nullable: true, type: number, minimum: -180, maximum: 180, example: 35.285658 }
+        locationDescription: { nullable: true, type: string }
+        locationSourceId: { nullable: true, type: integer, format: int64 }
     Village:
       allOf:
         - type: object
           properties:
-            id: { type: integer, format: int64 }
+            id: { nullable: true, type: integer, format: int64 }
             verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
-            createdAt: { type: string, format: date-time }
-            updatedAt: { type: string, format: date-time }
+            createdAt: { nullable: true, type: string, format: date-time }
+            updatedAt: { nullable: true, type: string, format: date-time }
         - $ref: '#/components/schemas/VillageRequest'
     VillagePage:
       type: object
@@ -177,7 +178,7 @@ components:
       allOf:
         - type: object
           properties:
-            id: { type: integer, format: int64 }
+            id: { nullable: true, type: integer, format: int64 }
             verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
         - $ref: '#/components/schemas/VillageNameRequest'
 
@@ -189,23 +190,23 @@ components:
         nearbyVillageId: { type: integer, format: int64, nullable: true }
         placeName: { type: string, example: Huwwara }
         placeType: { type: string, example: VILLAGE }
-        direction: { type: string, example: NORTH }
-        distanceKm: { type: number, example: 4.5 }
+        direction: { nullable: true, type: string, example: NORTH }
+        distanceKm: { nullable: true, type: number, example: 4.5 }
         sourceId: { type: integer, format: int64 }
     NearbyPlace:
       allOf:
         - type: object
           properties:
-            id: { type: integer, format: int64 }
+            id: { nullable: true, type: integer, format: int64 }
             verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
         - $ref: '#/components/schemas/NearbyPlaceRequest'
 
     ContentMeta:
       type: object
       properties:
-        id: { type: integer, format: int64 }
-        villageId: { type: integer, format: int64 }
-        sourceTitle: { type: string }
+        id: { nullable: true, type: integer, format: int64 }
+        villageId: { nullable: true, type: integer, format: int64 }
+        sourceTitle: { nullable: true, type: string }
         verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
 
     PopulationRecordRequest:
@@ -253,9 +254,9 @@ components:
         landmarkType:
           type: string
           enum: [HERITAGE_SITE, ARCHAEOLOGICAL_SITE, TRADITIONAL_BUILDING, SPRING, RELIGIOUS_SITE, VIEWPOINT, OTHER]
-        description: { type: string }
-        latitude: { type: number, description: Must be sent together with longitude }
-        longitude: { type: number, description: Must be sent together with latitude }
+        description: { nullable: true, type: string }
+        latitude: { nullable: true, type: number, description: Must be sent together with longitude }
+        longitude: { nullable: true, type: number, description: Must be sent together with latitude }
         sourceId: { type: integer, format: int64 }
     Landmark:
       allOf:
@@ -270,7 +271,7 @@ components:
         heritageType:
           type: string
           enum: [TRADITIONAL_CRAFT, TRADITIONAL_FOOD, AGRICULTURAL_PRACTICE, TRADITIONAL_DRESS, FOLK_ART, CUSTOM, OTHER]
-        description: { type: string }
+        description: { nullable: true, type: string }
         sourceId: { type: integer, format: int64 }
     CulturalHeritage:
       allOf:
@@ -285,7 +286,7 @@ components:
         activityType:
           type: string
           enum: [CROP, LIVESTOCK, CRAFT, INDUSTRY, TRADE, TOURISM, OTHER]
-        description: { type: string }
+        description: { nullable: true, type: string }
         sourceId: { type: integer, format: int64 }
     EconomicActivity:
       allOf:
@@ -300,7 +301,7 @@ components:
         facilityType:
           type: string
           enum: [SCHOOL, CLINIC, LIBRARY, COMMUNITY_CENTER, PARK, SPORTS_FACILITY, OTHER]
-        description: { type: string }
+        description: { nullable: true, type: string }
         sourceId: { type: integer, format: int64 }
     Facility:
       allOf:
@@ -317,14 +318,14 @@ components:
           enum: [VILLAGE, HISTORICAL_EVENT, LANDMARK, POPULATION_RECORD, VILLAGE_HISTORY, CULTURAL_HERITAGE, ECONOMIC_ACTIVITY, FACILITY]
         recordId: { type: integer, format: int64 }
         decision: { type: string, enum: [APPROVED, REJECTED, NEEDS_CHANGES] }
-        reviewNote: { type: string }
+        reviewNote: { nullable: true, type: string }
     VerificationReview:
       allOf:
         - type: object
           properties:
-            id: { type: integer, format: int64 }
-            reviewedByUserId: { type: integer, format: int64 }
-            reviewedAt: { type: string, format: date-time }
+            id: { nullable: true, type: integer, format: int64 }
+            reviewedByUserId: { nullable: true, type: integer, format: int64 }
+            reviewedAt: { nullable: true, type: string, format: date-time }
         - $ref: '#/components/schemas/CreateVerificationReviewRequest'
 
     CreateDataConflictRequest:
@@ -333,8 +334,8 @@ components:
       properties:
         villageId: { type: integer, format: int64 }
         fieldName: { type: string, example: populationCount }
-        recordType: { type: string, example: POPULATION_RECORD }
-        recordId: { type: integer, format: int64 }
+        recordType: { nullable: true, type: string, example: POPULATION_RECORD }
+        recordId: { nullable: true, type: integer, format: int64 }
         description: { type: string }
         firstValue: { type: string }
         secondValue: { type: string }
@@ -349,12 +350,12 @@ components:
       allOf:
         - type: object
           properties:
-            id: { type: integer, format: int64 }
-            status: { type: string, example: OPEN }
-            createdAt: { type: string, format: date-time }
-            resolvedByUserId: { type: integer, format: int64 }
-            resolutionNote: { type: string }
-            resolvedAt: { type: string, format: date-time }
+            id: { nullable: true, type: integer, format: int64 }
+            status: { nullable: true, type: string, example: OPEN }
+            createdAt: { nullable: true, type: string, format: date-time }
+            resolvedByUserId: { nullable: true, type: integer, format: int64 }
+            resolutionNote: { nullable: true, type: string }
+            resolvedAt: { nullable: true, type: string, format: date-time }
         - $ref: '#/components/schemas/CreateDataConflictRequest'
 
     CreateUserRequest:
@@ -384,31 +385,31 @@ components:
     User:
       type: object
       properties:
-        id: { type: integer, format: int64 }
-        fullName: { type: string }
-        email: { type: string }
-        role: { type: string }
-        active: { type: boolean }
-        createdAt: { type: string, format: date-time }
+        id: { nullable: true, type: integer, format: int64 }
+        fullName: { nullable: true, type: string }
+        email: { nullable: true, type: string }
+        role: { nullable: true, type: string }
+        active: { nullable: true, type: boolean }
+        createdAt: { nullable: true, type: string, format: date-time }
 
     AuditLog:
       type: object
       properties:
-        id: { type: integer, format: int64 }
-        actorUserId: { type: integer, format: int64 }
-        requestId: { type: string }
-        action: { type: string, example: UPDATE }
-        entityType: { type: string, example: POPULATION_RECORD }
-        entityId: { type: integer, format: int64 }
-        oldValues: { type: string }
-        newValues: { type: string }
-        createdAt: { type: string, format: date-time }
+        id: { nullable: true, type: integer, format: int64 }
+        actorUserId: { nullable: true, type: integer, format: int64 }
+        requestId: { nullable: true, type: string }
+        action: { nullable: true, type: string, example: UPDATE }
+        entityType: { nullable: true, type: string, example: POPULATION_RECORD }
+        entityId: { nullable: true, type: integer, format: int64 }
+        oldValues: { nullable: true, type: string }
+        newValues: { nullable: true, type: string }
+        createdAt: { nullable: true, type: string, format: date-time }
 
     GeocodingResult:
       type: object
       properties:
-        latitude: { type: number, example: 32.142272 }
-        longitude: { type: number, example: 35.2856583 }
+        latitude: { nullable: true, type: number, example: 32.142272 }
+        longitude: { nullable: true, type: number, example: 35.2856583 }
 
 paths:
   # ---------------- Reference data ----------------
