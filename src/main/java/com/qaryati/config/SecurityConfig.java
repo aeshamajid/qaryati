@@ -60,6 +60,12 @@ public class SecurityConfig {
                                 "/api/v1/villages",
                                 "/api/v1/villages/*"
                         ).permitAll()
+                        // Village content (population, history, events, landmarks,
+                        // heritage, economic activities, facilities) is public to read
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/villages/*/**"
+                        ).permitAll()
 
                         .requestMatchers(
                                 HttpMethod.GET,
