@@ -1,5 +1,6 @@
 package com.qaryati.population;
 
+import com.qaryati.content.ContentAuditor;
 import com.qaryati.content.VillageGuard;
 import com.qaryati.source.Source;
 import com.qaryati.source.SourceRepository;
@@ -8,23 +9,27 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
 import java.time.Year;
 import java.util.List;
 
 @Service
 public class PopulationRecordService {
 
+    static final String AUDIT_TYPE = "POPULATION_RECORD";
+
     private final PopulationRecordRepository repository;
     private final SourceRepository sourceRepository;
     private final VillageGuard villageGuard;
+    private final ContentAuditor auditor;
 
     public PopulationRecordService(PopulationRecordRepository repository,
                                    SourceRepository sourceRepository,
-                                   VillageGuard villageGuard) {
+                                   VillageGuard villageGuard,
+                                   ContentAuditor auditor) {
         this.repository = repository;
         this.sourceRepository = sourceRepository;
         this.villageGuard = villageGuard;
+        this.auditor = auditor;
     }
 
     @Transactional(readOnly = true)
@@ -55,7 +60,10 @@ public class PopulationRecordService {
         PopulationRecord record = new PopulationRecord();
         record.setVillageId(villageId);
         apply(record, request, source);
-        return PopulationRecordResponse.from(saveOrConflict(record));
+
+        PopulationRecordResponse created = PopulationRecordResponse.from(saveOrConflict(record));
+        auditor.created(AUDIT_TYPE, created.id(), created);
+        return created;
     }
 
     @Transactional
@@ -69,15 +77,21 @@ public class PopulationRecordService {
             throw duplicate();
         }
 
+        PopulationRecordResponse before = PopulationRecordResponse.from(record);
         apply(record, request, source);
         record.markPendingReview();
-        return PopulationRecordResponse.from(saveOrConflict(record));
+
+        PopulationRecordResponse after = PopulationRecordResponse.from(saveOrConflict(record));
+        auditor.updated(AUDIT_TYPE, id, before, after);
+        return after;
     }
 
     @Transactional
     public void delete(Long villageId, Long id) {
         PopulationRecord record = findRecord(villageId, id);
+        PopulationRecordResponse before = PopulationRecordResponse.from(record);
         repository.delete(record);
+        auditor.deleted(AUDIT_TYPE, id, before);
     }
 
     private void apply(PopulationRecord record, PopulationRecordRequest request, Source source) {

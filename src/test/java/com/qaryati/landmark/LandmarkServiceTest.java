@@ -1,5 +1,6 @@
 package com.qaryati.landmark;
 
+import com.qaryati.content.ContentAuditor;
 import com.qaryati.content.VerificationStatus;
 import com.qaryati.content.VillageGuard;
 import com.qaryati.source.Source;
@@ -45,6 +46,9 @@ class LandmarkServiceTest {
 
     @Mock
     private VillageGuard villageGuard;
+
+    @Mock
+    private ContentAuditor auditor;
 
     @InjectMocks
     private LandmarkService service;

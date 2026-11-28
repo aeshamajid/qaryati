@@ -1,5 +1,6 @@
 package com.qaryati.economy;
 
+import com.qaryati.content.ContentAuditor;
 import com.qaryati.content.VerificationStatus;
 import com.qaryati.content.VillageGuard;
 import com.qaryati.source.Source;
@@ -39,6 +40,9 @@ class EconomicActivityServiceTest {
 
     @Mock
     private VillageGuard villageGuard;
+
+    @Mock
+    private ContentAuditor auditor;
 
     @InjectMocks
     private EconomicActivityService service;
