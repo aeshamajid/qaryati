@@ -1,0 +1,1244 @@
+openapi: 3.0.3
+info:
+  title: Qaryati API
+  version: 1.0.0
+  description: |
+    Palestinian Villages Knowledge Platform - REST API.
+
+    Import this file into Apidog (Import > OpenAPI/Swagger) to get every endpoint
+    with its request body, parameters and expected responses.
+
+    **Authentication:** HTTP Basic (email + password).
+    - Public reads (governorates, sources, villages, village content, village names, nearby places) need no login.
+    - Content create/update: `ADMIN` or `EDITOR`. Content delete: `ADMIN`.
+    - Verification reviews and data-conflict resolution: `ADMIN` or `REVIEWER`.
+    - Users and audit logs: `ADMIN`. Geocoding: `ADMIN` or `EDITOR`.
+
+    All errors use the shared `ErrorResponse` format.
+servers:
+  - url: http://localhost:8081
+    description: Local development
+tags:
+  - name: Governorates
+  - name: Sources
+  - name: Villages
+  - name: Village Names
+  - name: Nearby Places
+  - name: Population Records
+  - name: Village History
+  - name: Historical Events
+  - name: Landmarks
+  - name: Cultural Heritage
+  - name: Economic Activities
+  - name: Facilities
+  - name: Verification Reviews
+  - name: Data Conflicts
+  - name: Users
+  - name: Audit Logs
+  - name: Geocoding
+
+components:
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    VillageId:
+      name: villageId
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+
+  responses:
+    BadRequest:
+      description: Validation error or malformed request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unauthorized:
+      description: Missing or invalid credentials
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Forbidden:
+      description: Authenticated user without the required role
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Conflict:
+      description: The request conflicts with existing data
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NoContent:
+      description: Deleted
+
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        timestamp: { type: string, format: date-time }
+        status: { type: integer, example: 400 }
+        error: { type: string, example: Bad Request }
+        message: { type: string, example: Validation failed }
+        path: { type: string, example: /api/v1/villages/1/population-records }
+        fieldErrors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+
+    VerificationStatus:
+      type: string
+      enum: [PENDING, VERIFIED, REJECTED]
+
+    Governorate:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        nameAr: { type: string }
+        nameEn: { type: string }
+
+    Source:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        publisher: { type: string }
+        sourceType: { type: string, example: GOVERNMENT_REPORT }
+        url: { type: string }
+        citationDetails: { type: string }
+        publicationYear: { type: integer }
+        accessedAt: { type: string, format: date }
+
+    VillageRequest:
+      type: object
+      required: [governorateId, nameAr]
+      properties:
+        governorateId: { type: integer, format: int64, example: 1 }
+        nameAr: { type: string, maxLength: 150, example: بيتا }
+        nameEn: { type: string, maxLength: 150, example: Beita }
+        nameOrigin: { type: string }
+        identitySourceId: { type: integer, format: int64 }
+        nameOriginSourceId: { type: integer, format: int64 }
+        localAuthority: { type: string, maxLength: 150 }
+        administrativeSourceId: { type: integer, format: int64 }
+        latitude: { type: number, minimum: -90, maximum: 90, example: 32.142272 }
+        longitude: { type: number, minimum: -180, maximum: 180, example: 35.285658 }
+        locationDescription: { type: string }
+        locationSourceId: { type: integer, format: int64 }
+    Village:
+      allOf:
+        - type: object
+          properties:
+            id: { type: integer, format: int64 }
+            verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+        - $ref: '#/components/schemas/VillageRequest'
+    VillagePage:
+      type: object
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/Village' }
+        totalElements: { type: integer }
+        totalPages: { type: integer }
+        number: { type: integer }
+        size: { type: integer }
+
+    VillageNameRequest:
+      type: object
+      required: [villageId, name, nameType]
+      properties:
+        villageId: { type: integer, format: int64 }
+        name: { type: string, example: Beita }
+        nameType: { type: string, example: ALTERNATIVE }
+        sourceId: { type: integer, format: int64, nullable: true }
+    VillageName:
+      allOf:
+        - type: object
+          properties:
+            id: { type: integer, format: int64 }
+            verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
+        - $ref: '#/components/schemas/VillageNameRequest'
+
+    NearbyPlaceRequest:
+      type: object
+      required: [villageId, placeName, placeType, sourceId]
+      properties:
+        villageId: { type: integer, format: int64 }
+        nearbyVillageId: { type: integer, format: int64, nullable: true }
+        placeName: { type: string, example: Huwwara }
+        placeType: { type: string, example: VILLAGE }
+        direction: { type: string, example: NORTH }
+        distanceKm: { type: number, example: 4.5 }
+        sourceId: { type: integer, format: int64 }
+    NearbyPlace:
+      allOf:
+        - type: object
+          properties:
+            id: { type: integer, format: int64 }
+            verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
+        - $ref: '#/components/schemas/NearbyPlaceRequest'
+
+    ContentMeta:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        villageId: { type: integer, format: int64 }
+        sourceTitle: { type: string }
+        verificationStatus: { $ref: '#/components/schemas/VerificationStatus' }
+
+    PopulationRecordRequest:
+      type: object
+      required: [referenceYear, populationCount, recordType, sourceId]
+      properties:
+        referenceYear: { type: integer, minimum: 1, example: 2017 }
+        populationCount: { type: integer, minimum: 0, example: 13000 }
+        recordType: { type: string, enum: [CENSUS, ESTIMATE, PROJECTION] }
+        sourceId: { type: integer, format: int64 }
+    PopulationRecord:
+      allOf:
+        - $ref: '#/components/schemas/ContentMeta'
+        - $ref: '#/components/schemas/PopulationRecordRequest'
+
+    VillageHistoryRequest:
+      type: object
+      required: [overview, sourceId]
+      properties:
+        overview: { type: string }
+        sourceId: { type: integer, format: int64 }
+    VillageHistory:
+      allOf:
+        - $ref: '#/components/schemas/ContentMeta'
+        - $ref: '#/components/schemas/VillageHistoryRequest'
+
+    HistoricalEventRequest:
+      type: object
+      required: [title, description, sourceId]
+      properties:
+        title: { type: string, maxLength: 200 }
+        description: { type: string, maxLength: 10000 }
+        eventYear: { type: integer, nullable: true, description: Negative values mean BCE }
+        sourceId: { type: integer, format: int64 }
+    HistoricalEvent:
+      allOf:
+        - $ref: '#/components/schemas/ContentMeta'
+        - $ref: '#/components/schemas/HistoricalEventRequest'
+
+    LandmarkRequest:
+      type: object
+      required: [name, landmarkType, sourceId]
+      properties:
+        name: { type: string }
+        landmarkType:
+          type: string
+          enum: [HERITAGE_SITE, ARCHAEOLOGICAL_SITE, TRADITIONAL_BUILDING, SPRING, RELIGIOUS_SITE, VIEWPOINT, OTHER]
+        description: { type: string }
+        latitude: { type: number, description: Must be sent together with longitude }
+        longitude: { type: number, description: Must be sent together with latitude }
+        sourceId: { type: integer, format: int64 }
+    Landmark:
+      allOf:
+        - $ref: '#/components/schemas/ContentMeta'
+        - $ref: '#/components/schemas/LandmarkRequest'
+
+    CulturalHeritageRequest:
+      type: object
+      required: [name, heritageType, sourceId]
+      properties:
+        name: { type: string }
+        heritageType:
+          type: string
+          enum: [TRADITIONAL_CRAFT, TRADITIONAL_FOOD, AGRICULTURAL_PRACTICE, TRADITIONAL_DRESS, FOLK_ART, CUSTOM, OTHER]
+        description: { type: string }
+        sourceId: { type: integer, format: int64 }
+    CulturalHeritage:
+      allOf:
+        - $ref: '#/components/schemas/ContentMeta'
+        - $ref: '#/components/schemas/CulturalHeritageRequest'
+
+    EconomicActivityRequest:
+      type: object
+      required: [name, activityType, sourceId]
+      properties:
+        name: { type: string }
+        activityType:
+          type: string
+          enum: [CROP, LIVESTOCK, CRAFT, INDUSTRY, TRADE, TOURISM, OTHER]
+        description: { type: string }
+        sourceId: { type: integer, format: int64 }
+    EconomicActivity:
+      allOf:
+        - $ref: '#/components/schemas/ContentMeta'
+        - $ref: '#/components/schemas/EconomicActivityRequest'
+
+    FacilityRequest:
+      type: object
+      required: [name, facilityType, sourceId]
+      properties:
+        name: { type: string }
+        facilityType:
+          type: string
+          enum: [SCHOOL, CLINIC, LIBRARY, COMMUNITY_CENTER, PARK, SPORTS_FACILITY, OTHER]
+        description: { type: string }
+        sourceId: { type: integer, format: int64 }
+    Facility:
+      allOf:
+        - $ref: '#/components/schemas/ContentMeta'
+        - $ref: '#/components/schemas/FacilityRequest'
+
+    CreateVerificationReviewRequest:
+      type: object
+      required: [villageId, recordType, recordId, decision]
+      properties:
+        villageId: { type: integer, format: int64 }
+        recordType:
+          type: string
+          enum: [VILLAGE, HISTORICAL_EVENT, LANDMARK, POPULATION_RECORD, VILLAGE_HISTORY, CULTURAL_HERITAGE, ECONOMIC_ACTIVITY, FACILITY]
+        recordId: { type: integer, format: int64 }
+        decision: { type: string, enum: [APPROVED, REJECTED, NEEDS_CHANGES] }
+        reviewNote: { type: string }
+    VerificationReview:
+      allOf:
+        - type: object
+          properties:
+            id: { type: integer, format: int64 }
+            reviewedByUserId: { type: integer, format: int64 }
+            reviewedAt: { type: string, format: date-time }
+        - $ref: '#/components/schemas/CreateVerificationReviewRequest'
+
+    CreateDataConflictRequest:
+      type: object
+      required: [villageId, fieldName, description, firstValue, secondValue, firstSourceId, secondSourceId]
+      properties:
+        villageId: { type: integer, format: int64 }
+        fieldName: { type: string, example: populationCount }
+        recordType: { type: string, example: POPULATION_RECORD }
+        recordId: { type: integer, format: int64 }
+        description: { type: string }
+        firstValue: { type: string }
+        secondValue: { type: string }
+        firstSourceId: { type: integer, format: int64 }
+        secondSourceId: { type: integer, format: int64 }
+    ResolveDataConflictRequest:
+      type: object
+      required: [resolutionNote]
+      properties:
+        resolutionNote: { type: string }
+    DataConflict:
+      allOf:
+        - type: object
+          properties:
+            id: { type: integer, format: int64 }
+            status: { type: string, example: OPEN }
+            createdAt: { type: string, format: date-time }
+            resolvedByUserId: { type: integer, format: int64 }
+            resolutionNote: { type: string }
+            resolvedAt: { type: string, format: date-time }
+        - $ref: '#/components/schemas/CreateDataConflictRequest'
+
+    CreateUserRequest:
+      type: object
+      required: [fullName, email, password, role]
+      properties:
+        fullName: { type: string }
+        email: { type: string, format: email }
+        password: { type: string, format: password }
+        role: { type: string, enum: [ADMIN, EDITOR, REVIEWER] }
+    UpdateUserRequest:
+      type: object
+      required: [fullName, email]
+      properties:
+        fullName: { type: string }
+        email: { type: string, format: email }
+    UpdateUserStatusRequest:
+      type: object
+      required: [active]
+      properties:
+        active: { type: boolean }
+    UpdateUserRoleRequest:
+      type: object
+      required: [role]
+      properties:
+        role: { type: string, enum: [ADMIN, EDITOR, REVIEWER] }
+    User:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        fullName: { type: string }
+        email: { type: string }
+        role: { type: string }
+        active: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    AuditLog:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        actorUserId: { type: integer, format: int64 }
+        requestId: { type: string }
+        action: { type: string, example: UPDATE }
+        entityType: { type: string, example: POPULATION_RECORD }
+        entityId: { type: integer, format: int64 }
+        oldValues: { type: string }
+        newValues: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    GeocodingResult:
+      type: object
+      properties:
+        latitude: { type: number, example: 32.142272 }
+        longitude: { type: number, example: 35.2856583 }
+
+paths:
+  # ---------------- Reference data ----------------
+  /api/v1/governorates:
+    get:
+      tags: [Governorates]
+      summary: List governorates (public)
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Governorate' } }
+  /api/v1/governorates/{id}:
+    get:
+      tags: [Governorates]
+      summary: Get a governorate (public)
+      security: []
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Governorate' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/sources:
+    get:
+      tags: [Sources]
+      summary: List sources (public)
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Source' } }
+  /api/v1/sources/{id}:
+    get:
+      tags: [Sources]
+      summary: Get a source (public)
+      security: []
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Source' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------- Villages ----------------
+  /api/v1/villages:
+    get:
+      tags: [Villages]
+      summary: Search and list villages, paginated (public)
+      security: []
+      parameters:
+        - { name: search, in: query, schema: { type: string } }
+        - { name: governorateId, in: query, schema: { type: integer, format: int64 } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/VerificationStatus' } }
+        - { name: page, in: query, schema: { type: integer, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, default: 10 } }
+        - { name: sortBy, in: query, schema: { type: string, default: id } }
+        - { name: direction, in: query, schema: { type: string, enum: [asc, desc], default: asc } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/VillagePage' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+    post:
+      tags: [Villages]
+      summary: Create a village (authenticated)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/VillageRequest' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Village' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/villages/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Villages]
+      summary: Get a village (public)
+      security: []
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Village' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Villages]
+      summary: Update a village (authenticated)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/VillageRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Village' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Villages]
+      summary: Delete a village (authenticated)
+      security: [{ basicAuth: [] }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/village-names:
+    post:
+      tags: [Village Names]
+      summary: Add a village name (authenticated)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/VillageNameRequest' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/VillageName' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/village-names/village/{villageId}:
+    get:
+      tags: [Village Names]
+      summary: List names of a village (public)
+      security: []
+      parameters: [{ $ref: '#/components/parameters/VillageId' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/VillageName' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/nearby-places:
+    post:
+      tags: [Nearby Places]
+      summary: Add a nearby place (authenticated)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/NearbyPlaceRequest' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/NearbyPlace' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/nearby-places/village/{villageId}:
+    get:
+      tags: [Nearby Places]
+      summary: List nearby places of a village (public)
+      security: []
+      parameters: [{ $ref: '#/components/parameters/VillageId' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/NearbyPlace' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------- Village content (7 modules) ----------------
+  /api/v1/villages/{villageId}/population-records:
+    parameters: [{ $ref: '#/components/parameters/VillageId' }]
+    get:
+      tags: [Population Records]
+      summary: Population history ordered by year (public)
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PopulationRecord' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Population Records]
+      summary: Create a population record (ADMIN, EDITOR)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PopulationRecordRequest' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/PopulationRecord' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/villages/{villageId}/population-records/{id}:
+    parameters: [{ $ref: '#/components/parameters/VillageId' }, { $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Population Records]
+      summary: Get a population record (public)
+      security: []
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PopulationRecord' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Population Records]
+      summary: Update a population record (ADMIN, EDITOR)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PopulationRecordRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PopulationRecord' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Population Records]
+      summary: Delete a population record (ADMIN)
+      security: [{ basicAuth: [] }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/villages/{villageId}/history:
+    parameters: [{ $ref: '#/components/parameters/VillageId' }]
+    get:
+      tags: [Village History]
+      summary: Get the village history overview (public)
+      security: []
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/VillageHistory' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Village History]
+      summary: Create or replace the overview (ADMIN, EDITOR)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/VillageHistoryRequest' } } }
+      responses:
+        '200': { description: Replaced, content: { application/json: { schema: { $ref: '#/components/schemas/VillageHistory' } } } }
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/VillageHistory' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Village History]
+      summary: Delete the overview (ADMIN)
+      security: [{ basicAuth: [] }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/villages/{villageId}/historical-events:
+    parameters: [{ $ref: '#/components/parameters/VillageId' }]
+    get:
+      tags: [Historical Events]
+      summary: Event timeline, undated events last (public)
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/HistoricalEvent' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Historical Events]
+      summary: Create an event (ADMIN, EDITOR)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/HistoricalEventRequest' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/HistoricalEvent' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/villages/{villageId}/historical-events/{id}:
+    parameters: [{ $ref: '#/components/parameters/VillageId' }, { $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Historical Events]
+      summary: Get an event (public)
+      security: []
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/HistoricalEvent' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Historical Events]
+      summary: Update an event (ADMIN, EDITOR)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/HistoricalEventRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/HistoricalEvent' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Historical Events]
+      summary: Delete an event (ADMIN)
+      security: [{ basicAuth: [] }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/villages/{villageId}/landmarks:
+    parameters: [{ $ref: '#/components/parameters/VillageId' }]
+    get:
+      tags: [Landmarks]
+      summary: List landmarks, optional type filter (public)
+      security: []
+      parameters:
+        - name: type
+          in: query
+          schema: { type: string, enum: [HERITAGE_SITE, ARCHAEOLOGICAL_SITE, TRADITIONAL_BUILDING, SPRING, RELIGIOUS_SITE, VIEWPOINT, OTHER] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Landmark' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Landmarks]
+      summary: Create a landmark (ADMIN, EDITOR)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/LandmarkRequest' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Landmark' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/villages/{villageId}/landmarks/{id}:
+    parameters: [{ $ref: '#/components/parameters/VillageId' }, { $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Landmarks]
+      summary: Get a landmark (public)
+      security: []
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Landmark' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Landmarks]
+      summary: Update a landmark (ADMIN, EDITOR)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/LandmarkRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Landmark' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Landmarks]
+      summary: Delete a landmark (ADMIN)
+      security: [{ basicAuth: [] }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/villages/{villageId}/cultural-heritage:
+    parameters: [{ $ref: '#/components/parameters/VillageId' }]
+    get:
+      tags: [Cultural Heritage]
+      summary: List cultural heritage, optional type filter (public)
+      security: []
+      parameters:
+        - name: type
+          in: query
+          schema: { type: string, enum: [TRADITIONAL_CRAFT, TRADITIONAL_FOOD, AGRICULTURAL_PRACTICE, TRADITIONAL_DRESS, FOLK_ART, CUSTOM, OTHER] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/CulturalHeritage' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Cultural Heritage]
+      summary: Create a heritage item (ADMIN, EDITOR)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CulturalHeritageRequest' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/CulturalHeritage' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/villages/{villageId}/cultural-heritage/{id}:
+    parameters: [{ $ref: '#/components/parameters/VillageId' }, { $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Cultural Heritage]
+      summary: Get a heritage item (public)
+      security: []
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CulturalHeritage' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Cultural Heritage]
+      summary: Update a heritage item (ADMIN, EDITOR)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CulturalHeritageRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CulturalHeritage' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Cultural Heritage]
+      summary: Delete a heritage item (ADMIN)
+      security: [{ basicAuth: [] }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/villages/{villageId}/economic-activities:
+    parameters: [{ $ref: '#/components/parameters/VillageId' }]
+    get:
+      tags: [Economic Activities]
+      summary: List economic activities, optional type filter (public)
+      security: []
+      parameters:
+        - name: type
+          in: query
+          schema: { type: string, enum: [CROP, LIVESTOCK, CRAFT, INDUSTRY, TRADE, TOURISM, OTHER] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/EconomicActivity' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Economic Activities]
+      summary: Create an economic activity (ADMIN, EDITOR)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/EconomicActivityRequest' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/EconomicActivity' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/villages/{villageId}/economic-activities/{id}:
+    parameters: [{ $ref: '#/components/parameters/VillageId' }, { $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Economic Activities]
+      summary: Get an economic activity (public)
+      security: []
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EconomicActivity' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Economic Activities]
+      summary: Update an economic activity (ADMIN, EDITOR)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/EconomicActivityRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EconomicActivity' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Economic Activities]
+      summary: Delete an economic activity (ADMIN)
+      security: [{ basicAuth: [] }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/villages/{villageId}/facilities:
+    parameters: [{ $ref: '#/components/parameters/VillageId' }]
+    get:
+      tags: [Facilities]
+      summary: List facilities, optional type filter (public)
+      security: []
+      parameters:
+        - name: type
+          in: query
+          schema: { type: string, enum: [SCHOOL, CLINIC, LIBRARY, COMMUNITY_CENTER, PARK, SPORTS_FACILITY, OTHER] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Facility' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Facilities]
+      summary: Create a facility (ADMIN, EDITOR)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/FacilityRequest' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Facility' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/villages/{villageId}/facilities/{id}:
+    parameters: [{ $ref: '#/components/parameters/VillageId' }, { $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Facilities]
+      summary: Get a facility (public)
+      security: []
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Facility' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Facilities]
+      summary: Update a facility (ADMIN, EDITOR)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/FacilityRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Facility' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Facilities]
+      summary: Delete a facility (ADMIN)
+      security: [{ basicAuth: [] }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------- Verification and conflicts ----------------
+  /api/v1/verification-reviews:
+    get:
+      tags: [Verification Reviews]
+      summary: List reviews (ADMIN, REVIEWER)
+      security: [{ basicAuth: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/VerificationReview' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Verification Reviews]
+      summary: Review a record; updates its verification status (ADMIN, REVIEWER)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateVerificationReviewRequest' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/VerificationReview' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/verification-reviews/{id}:
+    get:
+      tags: [Verification Reviews]
+      summary: Get a review (ADMIN, REVIEWER)
+      security: [{ basicAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/VerificationReview' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/data-conflicts:
+    get:
+      tags: [Data Conflicts]
+      summary: List conflicts (ADMIN, REVIEWER)
+      security: [{ basicAuth: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/DataConflict' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Data Conflicts]
+      summary: Report a conflict between two sources (ADMIN, EDITOR)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateDataConflictRequest' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/DataConflict' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/data-conflicts/{id}:
+    get:
+      tags: [Data Conflicts]
+      summary: Get a conflict (ADMIN, REVIEWER)
+      security: [{ basicAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DataConflict' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/data-conflicts/village/{villageId}:
+    get:
+      tags: [Data Conflicts]
+      summary: Conflicts of a village (ADMIN, REVIEWER)
+      security: [{ basicAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/VillageId' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/DataConflict' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/data-conflicts/status/{status}:
+    get:
+      tags: [Data Conflicts]
+      summary: Conflicts by status (ADMIN, REVIEWER)
+      security: [{ basicAuth: [] }]
+      parameters:
+        - { name: status, in: path, required: true, schema: { type: string, example: OPEN } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/DataConflict' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/data-conflicts/{id}/resolve:
+    patch:
+      tags: [Data Conflicts]
+      summary: Resolve a conflict (ADMIN, REVIEWER)
+      security: [{ basicAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ResolveDataConflictRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DataConflict' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------- Administration ----------------
+  /api/v1/users:
+    get:
+      tags: [Users]
+      summary: List users (ADMIN)
+      security: [{ basicAuth: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/User' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Users]
+      summary: Create a user (ADMIN)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateUserRequest' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/users/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Users]
+      summary: Get a user (ADMIN)
+      security: [{ basicAuth: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Users]
+      summary: Update a user's name and email (ADMIN)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UpdateUserRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/users/{id}/status:
+    patch:
+      tags: [Users]
+      summary: Activate or deactivate a user (ADMIN)
+      security: [{ basicAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UpdateUserStatusRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/users/{id}/role:
+    patch:
+      tags: [Users]
+      summary: Change a user's role (ADMIN)
+      security: [{ basicAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UpdateUserRoleRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/audit-logs:
+    get:
+      tags: [Audit Logs]
+      summary: All audit logs (ADMIN)
+      security: [{ basicAuth: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AuditLog' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/audit-logs/user/{userId}:
+    get:
+      tags: [Audit Logs]
+      summary: Logs of one user (ADMIN)
+      security: [{ basicAuth: [] }]
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AuditLog' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/audit-logs/entity/{entityType}/{entityId}:
+    get:
+      tags: [Audit Logs]
+      summary: History of one record (ADMIN)
+      security: [{ basicAuth: [] }]
+      parameters:
+        - { name: entityType, in: path, required: true, schema: { type: string, example: POPULATION_RECORD } }
+        - { name: entityId, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AuditLog' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/audit-logs/action/{action}:
+    get:
+      tags: [Audit Logs]
+      summary: Logs by action (ADMIN)
+      security: [{ basicAuth: [] }]
+      parameters:
+        - { name: action, in: path, required: true, schema: { type: string, example: UPDATE } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AuditLog' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ---------------- Integration ----------------
+  /api/v1/geocoding:
+    get:
+      tags: [Geocoding]
+      summary: Coordinates of a Palestinian village from Nominatim (ADMIN, EDITOR)
+      description: Results are cached; requests to Nominatim are limited to one per second.
+      security: [{ basicAuth: [] }]
+      parameters:
+        - { name: villageName, in: query, required: true, schema: { type: string, example: بيتا } }
+        - { name: governorateName, in: query, required: true, schema: { type: string, example: نابلس } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/GeocodingResult' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
