@@ -1,29 +1,54 @@
-
 package com.qaryati.user;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/**
+ * User API tests. Each test seeds its own user and the transaction is rolled back,
+ * so the tests do not depend on existing user ids and run on any machine.
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
+@ActiveProfiles("test")
 @Transactional
 public class UserControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private JdbcClient jdbc;
+
+    private Long userId;
+
+    @BeforeEach
+    void seedUser() {
+        userId = jdbc.sql("""
+                INSERT INTO users (full_name, email, password_hash, role)
+                VALUES (:name, :email, 'not-used-in-tests', 'EDITOR')
+                RETURNING id
+                """)
+                .param("name", "Seeded Test User")
+                .param("email", "seeded-" + UUID.randomUUID() + "@example.com")
+                .query(Long.class).single();
+    }
 
     @Test
     @WithMockUser(roles = "ADMIN")
@@ -104,9 +129,9 @@ public class UserControllerTest {
     @WithMockUser(roles = "ADMIN")
     void adminCanGetUserById() throws Exception {
 
-        mockMvc.perform(get("/api/v1/users/1"))
+        mockMvc.perform(get("/api/v1/users/" + userId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(1));
+                .andExpect(jsonPath("$.id").value(userId));
     }
 
     @Test
@@ -115,7 +140,7 @@ public class UserControllerTest {
 
         String email = "updated-" + UUID.randomUUID() + "@example.com";
 
-        mockMvc.perform(put("/api/v1/users/2")
+        mockMvc.perform(put("/api/v1/users/" + userId)
                         .contentType("application/json")
                         .content("""
                         {
@@ -127,11 +152,12 @@ public class UserControllerTest {
                 .andExpect(jsonPath("$.fullName").value("Updated Test User"))
                 .andExpect(jsonPath("$.email").value(email));
     }
+
     @Test
     @WithMockUser(roles = "ADMIN")
     void adminCanDeactivateUser() throws Exception {
 
-        mockMvc.perform(patch("/api/v1/users/2/status")
+        mockMvc.perform(patch("/api/v1/users/" + userId + "/status")
                         .contentType("application/json")
                         .content("""
                     {
@@ -146,7 +172,7 @@ public class UserControllerTest {
     @WithMockUser(roles = "EDITOR")
     void editorCannotDeactivateUser() throws Exception {
 
-        mockMvc.perform(patch("/api/v1/users/2/status")
+        mockMvc.perform(patch("/api/v1/users/" + userId + "/status")
                         .contentType("application/json")
                         .content("""
                     {
@@ -155,11 +181,12 @@ public class UserControllerTest {
                     """))
                 .andExpect(status().isForbidden());
     }
+
     @Test
     @WithMockUser(roles = "ADMIN")
     void adminCanUpdateUserRole() throws Exception {
 
-        mockMvc.perform(patch("/api/v1/users/2/role")
+        mockMvc.perform(patch("/api/v1/users/" + userId + "/role")
                         .contentType("application/json")
                         .content("""
                     {
@@ -174,7 +201,7 @@ public class UserControllerTest {
     @WithMockUser(roles = "EDITOR")
     void editorCannotUpdateUserRole() throws Exception {
 
-        mockMvc.perform(patch("/api/v1/users/2/role")
+        mockMvc.perform(patch("/api/v1/users/" + userId + "/role")
                         .contentType("application/json")
                         .content("""
                     {
