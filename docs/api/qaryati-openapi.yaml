@@ -151,14 +151,19 @@ components:
         - $ref: '#/components/schemas/VillageRequest'
     VillagePage:
       type: object
+      required: [ content, page ]
       properties:
         content:
           type: array
           items: { $ref: '#/components/schemas/Village' }
-        totalElements: { type: integer }
-        totalPages: { type: integer }
-        number: { type: integer }
-        size: { type: integer }
+        page:
+          type: object
+          required: [ size, number, totalElements, totalPages ]
+          properties:
+            size: { type: integer }
+            number: { type: integer }
+            totalElements: { type: integer, format: int64 }
+            totalPages: { type: integer }
 
     VillageNameRequest:
       type: object
