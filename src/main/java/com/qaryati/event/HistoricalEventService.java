@@ -1,5 +1,6 @@
 package com.qaryati.event;
 
+import com.qaryati.content.ContentAuditor;
 import com.qaryati.content.VillageGuard;
 import com.qaryati.source.Source;
 import com.qaryati.source.SourceRepository;
@@ -14,16 +15,21 @@ import java.util.List;
 @Service
 public class HistoricalEventService {
 
+    static final String AUDIT_TYPE = "HISTORICAL_EVENT";
+
     private final HistoricalEventRepository repository;
     private final SourceRepository sourceRepository;
     private final VillageGuard villageGuard;
+    private final ContentAuditor auditor;
 
     public HistoricalEventService(HistoricalEventRepository repository,
                                   SourceRepository sourceRepository,
-                                  VillageGuard villageGuard) {
+                                  VillageGuard villageGuard,
+                                  ContentAuditor auditor) {
         this.repository = repository;
         this.sourceRepository = sourceRepository;
         this.villageGuard = villageGuard;
+        this.auditor = auditor;
     }
 
     @Transactional(readOnly = true)
@@ -49,7 +55,11 @@ public class HistoricalEventService {
         HistoricalEvent event = new HistoricalEvent();
         event.setVillageId(villageId);
         apply(event, request, source);
-        return HistoricalEventResponse.from(repository.save(event));
+
+        HistoricalEvent saved = repository.save(event);
+        HistoricalEventResponse created = HistoricalEventResponse.from(saved);
+        auditor.created(AUDIT_TYPE, saved.getId(), created);
+        return created;
     }
 
     @Transactional
@@ -58,14 +68,21 @@ public class HistoricalEventService {
         validateYear(request.eventYear());
         Source source = findSource(request.sourceId());
 
+        HistoricalEventResponse before = HistoricalEventResponse.from(event);
         apply(event, request, source);
         event.markPendingReview();
-        return HistoricalEventResponse.from(repository.save(event));
+
+        HistoricalEventResponse after = HistoricalEventResponse.from(repository.save(event));
+        auditor.updated(AUDIT_TYPE, id, before, after);
+        return after;
     }
 
     @Transactional
     public void delete(Long villageId, Long id) {
-        repository.delete(findEvent(villageId, id));
+        HistoricalEvent event = findEvent(villageId, id);
+        HistoricalEventResponse before = HistoricalEventResponse.from(event);
+        repository.delete(event);
+        auditor.deleted(AUDIT_TYPE, id, before);
     }
 
     private void apply(HistoricalEvent event, HistoricalEventRequest request, Source source) {
