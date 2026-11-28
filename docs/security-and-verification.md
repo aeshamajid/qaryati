@@ -8,7 +8,7 @@ This document describes how Qaryati authenticates users, which roles can do what
 - **Users are stored in the database** (`users` table). `CustomUserDetailsService` loads a user by email, and a `DaoAuthenticationProvider` checks the password.
 - **Passwords are hashed with BCrypt** (`PasswordConfig`); plain-text passwords are never stored or returned.
 - **Inactive accounts cannot log in.** An administrator can deactivate an account without deleting it.
-- **Initial administrator.** `BootstrapAdminRunner` creates the first ADMIN account so the system can be administered after a fresh installation.
+  *Initial administrator.* On startup, if the users table is empty and the QARYATI_ADMIN_EMAIL and QARYATI_ADMIN_PASSWORD environment variables are set, BootstrapAdminRunner creates the first ADMIN account. Administrator credentials are never stored in the source code.
 - **CSRF protection is disabled** because the API is used by non-browser clients that send credentials explicitly with each request.
 
 ## 2. Roles and permissions
