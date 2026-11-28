@@ -1,3 +1,4 @@
+
 # Qaryati
 
 Palestinian Villages Knowledge Platform - Advanced Software Engineering, Fall 2026.
@@ -9,84 +10,261 @@ linked to a source and goes through a verification workflow before it is conside
 ## Tech Stack
 
 - Java 21, Spring Boot 4 (Web MVC, Data JPA, Security, Validation, Cache)
-- PostgreSQL 17 (Docker), schema managed by Flyway
+- Maven
+- PostgreSQL 17, schema managed by Flyway
+- Docker and Docker Compose
 - JUnit 5, MockMvc and Spring Security Test for automated tests
 - k6 for performance testing, Apidog for API testing
 
-## Running Locally
+## Running with Docker
 
 ### 1. Prerequisites
 
-- Java 21
-- Docker Desktop
+- Git
+- Docker Desktop or Docker Engine
+- Docker Compose
 - (Optional) [k6](https://grafana.com/docs/k6/latest/set-up/install-k6/) for performance tests
 
-### 2. Configure the environment
-
-Create a `.env` file in the project root. It is ignored by git, so never commit it.
-
-```properties
-QARYATI_DB_PASSWORD=<choose a database password>
-```
-
-### 3. Start the database
+### 2. Clone the repository
 
 ```bash
-docker compose up -d
+git clone https://github.com/aeshamajid/qaryati.git
+cd qaryati
+```
+
+### 3. Configure the environment
+
+Create a `.env` file in the project root using `.env.example` as a template.
+
+Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Git Bash / Linux / macOS:
+
+```bash
+cp .env.example .env
+```
+
+Configure the following variables:
+
+```properties
+QARYATI_DB_PASSWORD=your_database_password
+QARYATI_ADMIN_EMAIL=admin@qaryati.com
+QARYATI_ADMIN_PASSWORD=your_admin_password
+```
+
+Replace the example passwords with secure passwords.
+
+The `.env` file is ignored by Git. Never commit real credentials.
+
+Docker Compose passes the required environment variables to the application and database containers.
+
+### 4. Build and start the application
+
+```bash
+docker compose up --build -d
+```
+
+Docker Compose starts both the Spring Boot application and PostgreSQL.
+
+The application waits for the database health check before starting.
+
+Flyway automatically creates and updates the database schema.
+
+### 5. Initial administrator
+
+On startup, if the `users` table is empty and administrator credentials are provided,
+the application creates the first `ADMIN` account.
+
+The administrator can then create `EDITOR` and `REVIEWER` accounts through `POST /api/v1/users`.
+
+### 6. Service ports
+
+| Service | Host Port | Container Port |
+|---|---|---|
+| Spring Boot | 8081 | 8081 |
+| PostgreSQL | 5433 | 5432 |
+
+The API is available at <http://localhost:8081>.
+
+Base API URL:
+
+```text
+http://localhost:8081/api/v1
+```
+
+### 7. Check service status
+
+```bash
+docker compose ps
+```
+
+View application logs:
+
+```bash
+docker compose logs -f app
+```
+
+### 8. Verify the application
+
+Public endpoint:
+
+```bash
+curl http://localhost:8081/api/v1/villages
+```
+
+Protected endpoint:
+
+```bash
+curl -u admin@qaryati.com http://localhost:8081/api/v1/users
+```
+
+Use the configured administrator email and password.
+
+On Windows PowerShell, use `curl.exe` instead of `curl`.
+
+### 9. Stop the application
+
+```bash
+docker compose down
+```
+
+Database data is preserved in a named Docker volume.
+
+Do not use `docker compose down -v` unless you intentionally want to delete the database data.
+
+## Running Locally
+
+For local development without running Spring Boot inside Docker, Java 21 is required.
+
+Stop the Docker application container if it is running:
+
+```bash
+docker compose stop app
+```
+
+Start only PostgreSQL:
+
+```bash
+docker compose up -d db
 ```
 
 PostgreSQL runs on port **5433**. Flyway creates the schema when the application starts.
 
-### 4. Create the first administrator
+The database password is configured through the `.env` file.
 
-On startup, if the `users` table is empty and these **environment variables** are set,
-the application creates the first `ADMIN` account. They must be real environment variables, not
-entries in `.env`:
+### Create the first administrator locally
+
+When running the application outside Docker, administrator credentials must be provided as actual environment variables because the bootstrap administrator reads them from the process environment.
+
+Git Bash / Linux / macOS:
 
 ```bash
-# Git Bash / Linux / macOS
 export QARYATI_ADMIN_EMAIL=admin@example.com
-export QARYATI_ADMIN_PASSWORD=<strong password>
+export QARYATI_ADMIN_PASSWORD='<strong password>'
+```
 
-# PowerShell
+PowerShell:
+
+```powershell
 $env:QARYATI_ADMIN_EMAIL = "admin@example.com"
 $env:QARYATI_ADMIN_PASSWORD = "<strong password>"
 ```
 
-The administrator can then create `EDITOR` and `REVIEWER` accounts through `POST /api/v1/users`.
+For IntelliJ IDEA, configure these variables in the application Run Configuration if initial administrator creation is required.
 
-### 5. Run the application
+### Run the application
+
+Run the Spring Boot application using IntelliJ IDEA or Maven.
+
+Git Bash / Linux / macOS:
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-The API is available at <http://localhost:8081>.
+Windows PowerShell:
 
-### 6. Load sample data (optional)
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+Do not run the Docker application and the local application simultaneously on port 8081.
+
+## Load Sample Data (Optional)
+
+Git Bash / Linux / macOS:
 
 ```bash
 docker exec -i qaryati-postgres psql -U qaryati_user -d qaryati_db < scripts/dev-seed-content.sql
+```
+
+Windows PowerShell:
+
+```powershell
+Get-Content scripts/dev-seed-content.sql -Raw | docker exec -i qaryati-postgres psql -U qaryati_user -d qaryati_db
 ```
 
 This adds a governorate, a source and a village for manual testing. It is not a Flyway migration.
 
 ## Running the Tests
 
-Integration tests use a separate database, `qaryati_test_db`. Create it once:
+Integration tests use a separate database, `qaryati_test_db`.
+
+Make sure PostgreSQL is running:
 
 ```bash
-docker exec qaryati-postgres psql -U qaryati_user -d qaryati_db -c "CREATE DATABASE qaryati_test_db;"
+docker compose up -d db
 ```
 
-If your database is not on port 5433, add `QARYATI_TEST_DB_URL=jdbc:postgresql://localhost:<port>/qaryati_test_db` to `.env`.
+Create the test database once, if it does not already exist:
 
 ```bash
-./mvnw test
+docker compose exec db psql -U qaryati_user -d postgres -c "CREATE DATABASE qaryati_test_db;"
 ```
 
-The suite contains **255 tests** (unit, web-layer, security and integration tests). Tests always run with an
-English locale (configured in `pom.xml`), so they also pass on machines whose default locale is Arabic.
+If your database is not on port 5433, add
+`QARYATI_TEST_DB_URL=jdbc:postgresql://localhost:<port>/qaryati_test_db` to `.env`.
+
+Git Bash / Linux / macOS:
+
+```bash
+./mvnw clean verify
+```
+
+Windows PowerShell:
+
+```powershell
+$env:QARYATI_TEST_DB_URL = "jdbc:postgresql://localhost:5433/qaryati_test_db"
+.\mvnw.cmd clean verify
+```
+
+Adjust the port if your local database configuration uses a different port.
+
+The integrated test suite contains **255 tests** (unit, web-layer, security and integration tests).
+
+Tests always run with an English locale (configured in `pom.xml`), so they also pass on machines whose default locale is Arabic.
+
+
+## Docker Verification Results
+
+The Docker setup was verified successfully:
+
+- Spring Boot and PostgreSQL running in separate containers.
+- Successful startup using an existing database.
+- Successful startup using a fresh, empty database before the geocoding integration merge.
+- All 17 Flyway migrations applied successfully.
+- Automatic initial administrator creation.
+- Successful public API requests.
+- Successful authenticated API requests.
+- Successful Docker rebuild and startup after the geocoding integration merge.
+- Successful Docker rebuild and startup after the geocoding integration merge.
+- Successful external geocoding API request from inside Docker.
+- All 255 automated tests passed after integration.
+- Zero test failures, errors, or skipped tests.
 
 ## API Overview
 
@@ -105,6 +283,7 @@ All endpoints are under `/api/v1`. Authentication is HTTP Basic (email and passw
 All errors share one JSON format (`status`, `error`, `message`, `path`, `fieldErrors`), including 401 and 403 responses.
 
 The complete API (66 operations) is described in [docs/api/qaryati-openapi.yaml](docs/api/qaryati-openapi.yaml).
+
 To test it in Apidog, choose **Import → OpenAPI/Swagger**, select this file, set the environment base URL to
 `http://localhost:8081` and add Basic Auth credentials for protected endpoints.
 
@@ -153,11 +332,18 @@ k6 run performance/read-test.js
 k6 run -e ADMIN_EMAIL=<admin email> -e ADMIN_PASSWORD=<admin password> performance/write-test.js
 ```
 
+## Security Note
+
+The provided Docker configuration is intended for local development and project demonstration.
+Production deployment requires additional security hardening, including HTTPS and restricted database access.
+
+Never commit real credentials or the `.env` file.
+
 ## Team
 
 | Member | Area |
 |---|---|
-| Aesha | Project setup, database, villages, village names, nearby places |
+| Aesha | Project setup, database, villages, village names, nearby places, Dockerization |
 | Seba | Village content modules, content verification and audit |
 | Shahd | Security, users, verification reviews, data conflicts, error handling |
 | Shereen | Geocoding integration, performance testing, API testing, ADRs |
