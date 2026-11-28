@@ -15,7 +15,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
-
+import com.qaryati.content.ContentAuditor;
 import java.time.Year;
 import java.util.List;
 import java.util.Optional;
@@ -44,6 +44,9 @@ class PopulationRecordServiceTest {
 
     @Mock
     private VillageGuard villageGuard;
+
+    @Mock
+    private ContentAuditor auditor;
 
     @InjectMocks
     private PopulationRecordService service;
