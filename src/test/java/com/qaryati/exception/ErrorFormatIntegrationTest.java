@@ -75,4 +75,16 @@ class ErrorFormatIntegrationTest {
                 .andExpect(jsonPath("$.status").value(403))
                 .andExpect(jsonPath("$.error").value("Forbidden"));
     }
+    @Test
+    void unauthenticatedWriteReturnsStructuredError() throws Exception {
+        mockMvc.perform(post("/api/v1/villages/1/population-records")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"referenceYear": 2017, "populationCount": 3500, "recordType": "CENSUS", "sourceId": 1}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.error").value("Unauthorized"))
+                .andExpect(jsonPath("$.message").value("Authentication is required to access this resource"));
+    }
 }
