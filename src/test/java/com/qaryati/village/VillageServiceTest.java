@@ -1,6 +1,7 @@
 
 package com.qaryati.village;
 
+import com.qaryati.content.ContentAuditor;
 import com.qaryati.governorate.Governorate;
 import com.qaryati.governorate.GovernorateRepository;
 import com.qaryati.source.SourceRepository;
@@ -20,6 +21,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -29,9 +31,10 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
-import org.springframework.test.util.ReflectionTestUtils;
 
 class VillageServiceTest {
+
+    private final ContentAuditor auditor = mock(ContentAuditor.class);
 
     // ==========================================
     // PART 1: Pagination and Sorting Tests
@@ -39,7 +42,8 @@ class VillageServiceTest {
 
     @Test
     void shouldRejectNegativePageNumber() {
-        VillageService service = new VillageService(null, null, null);
+        VillageService service =
+                new VillageService(null, null, null, auditor);
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
@@ -54,7 +58,8 @@ class VillageServiceTest {
 
     @Test
     void shouldRejectZeroPageSize() {
-        VillageService service = new VillageService(null, null, null);
+        VillageService service =
+                new VillageService(null, null, null, auditor);
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
@@ -69,7 +74,8 @@ class VillageServiceTest {
 
     @Test
     void shouldRejectPageSizeAbove100() {
-        VillageService service = new VillageService(null, null, null);
+        VillageService service =
+                new VillageService(null, null, null, auditor);
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
@@ -84,7 +90,8 @@ class VillageServiceTest {
 
     @Test
     void shouldRejectInvalidSortField() {
-        VillageService service = new VillageService(null, null, null);
+        VillageService service =
+                new VillageService(null, null, null, auditor);
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
@@ -99,7 +106,8 @@ class VillageServiceTest {
 
     @Test
     void shouldRejectInvalidSortDirection() {
-        VillageService service = new VillageService(null, null, null);
+        VillageService service =
+                new VillageService(null, null, null, auditor);
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
@@ -118,14 +126,16 @@ class VillageServiceTest {
 
     @Test
     void shouldSearchVillagesByName() {
-        VillageRepository repository = mock(VillageRepository.class);
+        VillageRepository repository =
+                mock(VillageRepository.class);
 
         when(repository.findAll(
                 org.mockito.ArgumentMatchers.<Specification<Village>>any(),
                 any(Pageable.class)
         )).thenReturn(new PageImpl<>(List.of()));
 
-        VillageService service = new VillageService(repository, null, null);
+        VillageService service =
+                new VillageService(repository, null, null, auditor);
 
         Page<VillageResponse> result = service.searchVillages(
                 "عصيرة", null, null,
@@ -133,18 +143,21 @@ class VillageServiceTest {
         );
 
         assertTrue(result.isEmpty());
+        verifyNoInteractions(auditor);
     }
 
     @Test
     void shouldApplySearchAndPagination() {
-        VillageRepository repository = mock(VillageRepository.class);
+        VillageRepository repository =
+                mock(VillageRepository.class);
 
         when(repository.findAll(
                 org.mockito.ArgumentMatchers.<Specification<Village>>any(),
                 any(Pageable.class)
         )).thenReturn(new PageImpl<>(List.of()));
 
-        VillageService service = new VillageService(repository, null, null);
+        VillageService service =
+                new VillageService(repository, null, null, auditor);
 
         service.searchVillages(
                 "عصيرة", 1L, "PENDING",
@@ -163,9 +176,12 @@ class VillageServiceTest {
 
         assertEquals(0, pageable.getPageNumber());
         assertEquals(5, pageable.getPageSize());
+
         assertEquals(
                 Sort.Direction.DESC,
-                pageable.getSort().getOrderFor("nameAr").getDirection()
+                pageable.getSort()
+                        .getOrderFor("nameAr")
+                        .getDirection()
         );
     }
 
@@ -212,6 +228,7 @@ class VillageServiceTest {
         Predicate predicate = mock(Predicate.class);
 
         when(root.get("governorate")).thenReturn(governorate);
+
         when(governorate.<Long>get("id"))
                 .thenReturn(governorateId);
 
@@ -254,7 +271,8 @@ class VillageServiceTest {
 
     @Test
     void shouldReturnCorrectPaginationMetadata() {
-        VillageRepository repository = mock(VillageRepository.class);
+        VillageRepository repository =
+                mock(VillageRepository.class);
 
         Pageable pageable = PageRequest.of(
                 0, 2, Sort.by("id").ascending()
@@ -272,7 +290,7 @@ class VillageServiceTest {
         )).thenReturn(mockPage);
 
         VillageService service =
-                new VillageService(repository, null, null);
+                new VillageService(repository, null, null, auditor);
 
         Page<VillageResponse> result = service.searchVillages(
                 null, null, null,
@@ -314,7 +332,8 @@ class VillageServiceTest {
         return new VillageService(
                 villageRepository,
                 governorateRepository,
-                sourceRepository
+                sourceRepository,
+                auditor
         );
     }
 
@@ -344,7 +363,11 @@ class VillageServiceTest {
         );
 
         assertEquals(400, exception.getStatusCode().value());
-        verify(villageRepository, never()).saveAndFlush(any());
+
+        verify(villageRepository, never())
+                .saveAndFlush(any());
+
+        verifyNoInteractions(auditor);
     }
 
     @Test
@@ -393,7 +416,11 @@ class VillageServiceTest {
         );
 
         assertEquals(400, exception.getStatusCode().value());
-        verify(villageRepository, never()).saveAndFlush(any());
+
+        verify(villageRepository, never())
+                .saveAndFlush(any());
+
+        verifyNoInteractions(auditor);
     }
 
     @Test
@@ -439,7 +466,11 @@ class VillageServiceTest {
         );
 
         assertEquals(400, exception.getStatusCode().value());
-        verify(villageRepository, never()).saveAndFlush(any());
+
+        verify(villageRepository, never())
+                .saveAndFlush(any());
+
+        verifyNoInteractions(auditor);
     }
 
     @Test
@@ -459,6 +490,8 @@ class VillageServiceTest {
         );
 
         assertEquals(404, exception.getStatusCode().value());
+
+        verifyNoInteractions(auditor);
     }
 
     @Test
@@ -478,7 +511,11 @@ class VillageServiceTest {
         );
 
         assertEquals(404, exception.getStatusCode().value());
-        verify(villageRepository, never()).saveAndFlush(any());
+
+        verify(villageRepository, never())
+                .saveAndFlush(any());
+
+        verifyNoInteractions(auditor);
     }
 
     @Test
@@ -493,6 +530,7 @@ class VillageServiceTest {
                 mock(SourceRepository.class);
 
         Governorate governorate = mock(Governorate.class);
+
         when(governorate.getId()).thenReturn(1L);
 
         when(governorateRepository.findById(1L))
@@ -501,7 +539,11 @@ class VillageServiceTest {
         when(villageRepository.saveAndFlush(any(Village.class)))
                 .thenAnswer(invocation -> {
                     Village village = invocation.getArgument(0);
-                    ReflectionTestUtils.setField(village, "id", 10L);
+
+                    ReflectionTestUtils.setField(
+                            village, "id", 10L
+                    );
+
                     return village;
                 });
 
@@ -521,6 +563,13 @@ class VillageServiceTest {
 
         verify(villageRepository, times(1))
                 .saveAndFlush(any(Village.class));
+
+        // Verify that village creation is audited
+        verify(auditor).created(
+                "VILLAGE",
+                10L,
+                response
+        );
     }
 
     @Test
@@ -535,18 +584,26 @@ class VillageServiceTest {
                 mock(SourceRepository.class);
 
         Governorate governorate = mock(Governorate.class);
+
         when(governorate.getId()).thenReturn(1L);
 
         LocalDateTime originalCreatedAt =
                 LocalDateTime.of(2026, 1, 1, 10, 0);
 
         Village village = new Village();
+
         ReflectionTestUtils.setField(village, "id", 10L);
+
         village.setGovernorate(governorate);
         village.setNameAr("الاسم القديم");
         village.setNameEn("Old Name");
-        village.setVerificationStatus("PENDING");
-        ReflectionTestUtils.setField(village, "createdAt", originalCreatedAt);
+        village.setVerificationStatus("VERIFIED");
+
+        ReflectionTestUtils.setField(
+                village,
+                "createdAt",
+                originalCreatedAt
+        );
 
         when(villageRepository.findById(10L))
                 .thenReturn(Optional.of(village));
@@ -555,7 +612,8 @@ class VillageServiceTest {
                 .thenReturn(Optional.of(governorate));
 
         when(villageRepository.saveAndFlush(any(Village.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                .thenAnswer(invocation ->
+                        invocation.getArgument(0));
 
         VillageService service = createService(
                 villageRepository,
@@ -571,7 +629,102 @@ class VillageServiceTest {
         assertEquals(originalCreatedAt, response.createdAt());
         assertNotNull(response.updatedAt());
 
+        // Updated information must be reviewed again
+        assertEquals("PENDING", response.verificationStatus());
+
         verify(villageRepository, times(1))
                 .saveAndFlush(any(Village.class));
+
+        // Verify old and new values in the audit operation
+        ArgumentCaptor<VillageResponse> beforeCaptor =
+                ArgumentCaptor.forClass(VillageResponse.class);
+
+        verify(auditor).updated(
+                eq("VILLAGE"),
+                eq(10L),
+                beforeCaptor.capture(),
+                eq(response)
+        );
+
+        VillageResponse before = beforeCaptor.getValue();
+
+        assertEquals("VERIFIED", before.verificationStatus());
+        assertEquals("Old Name", before.nameEn());
+        assertEquals("الاسم القديم", before.nameAr());
+        assertEquals(originalCreatedAt, before.createdAt());
+    }
+
+    // ==========================================
+    // PART 4: Delete and Audit Tests
+    // ==========================================
+
+    @Test
+    void shouldDeleteVillageAndRecordAudit() {
+        VillageRepository villageRepository =
+                mock(VillageRepository.class);
+
+        Governorate governorate = mock(Governorate.class);
+
+        when(governorate.getId()).thenReturn(1L);
+
+        Village village = new Village();
+
+        ReflectionTestUtils.setField(village, "id", 10L);
+
+        village.setGovernorate(governorate);
+        village.setNameAr("عصيرة الشمالية");
+        village.setNameEn("Asira ash-Shamaliya");
+        village.setVerificationStatus("VERIFIED");
+
+        when(villageRepository.findById(10L))
+                .thenReturn(Optional.of(village));
+
+        VillageService service =
+                createService(villageRepository, null, null);
+
+        service.deleteVillage(10L);
+
+        verify(villageRepository).delete(village);
+        verify(villageRepository).flush();
+
+        ArgumentCaptor<VillageResponse> captor =
+                ArgumentCaptor.forClass(VillageResponse.class);
+
+        verify(auditor).deleted(
+                eq("VILLAGE"),
+                eq(10L),
+                captor.capture()
+        );
+
+        VillageResponse before = captor.getValue();
+
+        assertEquals(10L, before.id());
+        assertEquals("عصيرة الشمالية", before.nameAr());
+        assertEquals("Asira ash-Shamaliya", before.nameEn());
+        assertEquals("VERIFIED", before.verificationStatus());
+    }
+
+    @Test
+    void shouldRejectDeletingNonExistingVillageWithoutAudit() {
+        VillageRepository villageRepository =
+                mock(VillageRepository.class);
+
+        when(villageRepository.findById(999L))
+                .thenReturn(Optional.empty());
+
+        VillageService service =
+                createService(villageRepository, null, null);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.deleteVillage(999L)
+        );
+
+        assertEquals(404, exception.getStatusCode().value());
+
+        verify(villageRepository, never())
+                .delete(any(Village.class));
+
+        verifyNoInteractions(auditor);
     }
 }
