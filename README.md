@@ -294,7 +294,9 @@ To test it in Apidog, choose **Import → OpenAPI/Swagger**, select this file, s
 | [Village content modules](docs/content-modules.md) | Data model, REST API, access rules, verification and testing of the seven content modules |
 | [Security, verification, conflicts and audit](docs/security-and-verification.md) | Authentication, roles, user management, verification reviews, data conflicts, audit logs and error handling |
 | [OpenAPI specification](docs/api/qaryati-openapi.yaml) | Every endpoint with parameters, request bodies and responses (importable into Apidog) |
-| [Initial database ERD](docs/initial-database-erd.pdf) | Entity-relationship diagram of the database |
+| [Software architecture and engineering decisions](docs/architecture.md) | Architecture diagrams, module boundaries, technology stack, design alternatives and engineering trade-offs |
+| [Initial database ERD](docs/initial-database-erd.pdf) | Original database design baseline |
+| [Final database ERD](docs/final-database-erd.pdf) | Implemented database schema after Flyway migration V30 |
 
 ### Architecture Decision Records
 
