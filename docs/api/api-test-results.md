@@ -45,5 +45,24 @@ The automated run covered 65 operations. It creates its own test village and lea
 
 ## 4. Apidog
 
-Status: the updated specification still has to be imported into the team's Apidog project, and its
-endpoints run there with Basic Auth. This section will be updated with the Apidog results.
+On 2026-11-30 the updated specification was imported into the team's Apidog project:
+
+- All 66 endpoints were imported into the existing module, with endpoints, docs, schemas and
+  components set to "Overwrite".
+- The security scheme was imported: endpoints with `basicAuth` use HTTP Basic, and public endpoints
+  inherit "No authentication".
+- Credentials are read from the environment variables `basicAuthUsername` and `basicAuthPassword`.
+  They are stored only as **Local Values** in the `Local` environment (`http://localhost:8081`),
+  so they are not shared with the team workspace.
+
+Requests run in Apidog with response validation enabled:
+
+| Request | Auth | Status | Validation | Result |
+|---|---|---:|---|---|
+| `GET /api/v1/villages` | none | 200 | Passed | Paged list with the real dataset |
+| `GET /api/v1/geocoding?villageName=برقة&governorateName=نابلس` | Basic (ADMIN) | 200 | Passed | 32.2988882, 35.1952164 (Burqa, Nablus) |
+| `GET /api/v1/geocoding?villageName=برقة&governorateName=رام الله والبيرة` | Basic (ADMIN) | 200 | Passed | 31.8952589, 35.2532469 (Burqa, Ramallah) |
+| `GET /api/v1/geocoding` before the credentials were set | missing | 401 | - | Shared error format: "Authentication is required to access this resource" |
+
+The two geocoding requests return different villages for the same name. This confirms the
+governorate matching through Apidog as well. The Ramallah lookup had already been made earlier, so it was served from the cache in 39 ms.
