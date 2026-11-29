@@ -78,7 +78,7 @@ When a review is created:
 
 4. The review itself is stored, so the full review history of a record is kept, and the action is written to the audit log.
 
-Editing a content record later resets it to `PENDING`, so changed information is reviewed again.
+Editing a village or an editable content record resets its verification status to `PENDING`, so changed information is reviewed again.
 
 ## 5. Data conflicts
 
@@ -108,7 +108,9 @@ Base path: `/api/v1/audit-logs` (ADMIN only)
 
 Each entry stores the acting user, the entity type and id, the action, the old and new values as JSON, a request id field and a timestamp.
 
-Recorded actions include user management, verification reviews (`VERIFICATION_REVIEW`) and create/update/delete operations on village content (`CREATE`, `UPDATE`, `DELETE`). The acting user is resolved from the security context by `AuditLogService`.
+Recorded actions include user management, verification reviews (`VERIFICATION_REVIEW`), data conflict operations, and supported create/update/delete operations on village content (`CREATE`, `UPDATE`, `DELETE`). Core audit coverage includes village creation, update and deletion, alternative village name creation, and nearby place creation. The acting user is resolved from the security context by `AuditLogService`.
+
+Core audit operations reuse the shared ContentAuditor component and participate in service-level transactions. Village updates capture previous and updated snapshots, while deletions capture the previous state. Request correlation is not yet verified end to end.
 
 ## 7. Error handling
 
@@ -136,5 +138,6 @@ All errors use the shared JSON format produced by `GlobalExceptionHandler` and `
 | `ContentVerificationIntegrationTest` | Review decisions update content records |
 | `ContentSecurityIntegrationTest` | Public reads and role-based writes on content endpoints |
 | `ErrorFormatIntegrationTest` | 401, 403, 404 and validation errors use the shared format |
+| `CoreAuditIntegrationTest` | Core audit records, actor identification, data snapshots and village verification reset using PostgreSQL |
 
-Security tests use `@WithMockUser` for roles and seed the users, villages and sources they need, so they run on any machine.git add docs/security-and-verification.md
+Security tests use `@WithMockUser` for roles and seed the users, villages and sources they need, so they run on any machine.

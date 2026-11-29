@@ -4,8 +4,8 @@
 Palestinian Villages Knowledge Platform - Advanced Software Engineering, Fall 2026.
 
 Qaryati is a Spring Boot REST API that documents Palestinian villages: their names, location,
-population, history, landmarks, cultural heritage, economy and facilities. Every piece of content is
-linked to a source and goes through a verification workflow before it is considered verified.
+population, history, landmarks, cultural heritage, economy and facilities. Village and content records can be
+linked to documented sources. Supported record types go through a verification workflow.
 
 ## Tech Stack
 
@@ -244,7 +244,7 @@ $env:QARYATI_TEST_DB_URL = "jdbc:postgresql://localhost:5433/qaryati_test_db"
 
 Adjust the port if your local database configuration uses a different port.
 
-The integrated test suite contains **255 tests** (unit, web-layer, security and integration tests).
+The integrated test suite contains **265 tests** (unit, web-layer, security and integration tests).
 
 Tests always run with an English locale (configured in `pom.xml`), so they also pass on machines whose default locale is Arabic.
 
@@ -261,9 +261,9 @@ The Docker setup was verified successfully:
 - Successful public API requests.
 - Successful authenticated API requests.
 - Successful Docker rebuild and startup after the geocoding integration merge.
-- Successful Docker rebuild and startup after the geocoding integration merge.
+- Successful Docker rebuild and startup after the core audit and verification improvements.
 - Successful external geocoding API request from inside Docker.
-- All 255 automated tests passed after integration.
+- All 265 automated tests passed on the integrated develop branch.
 - Zero test failures, errors, or skipped tests.
 
 ## API Overview
@@ -280,12 +280,27 @@ All endpoints are under `/api/v1`. Authentication is HTTP Basic (email and passw
 | Administration | `users`, `audit-logs` | `ADMIN` |
 | Integration | `geocoding` | `ADMIN`, `EDITOR` |
 
-All errors share one JSON format (`status`, `error`, `message`, `path`, `fieldErrors`), including 401 and 403 responses.
+All errors share one JSON format (`timestamp`, `status`, `error`, `message`, `path`, `fieldErrors`), including 401 and 403 responses.
 
 The complete API (66 operations) is described in [docs/api/qaryati-openapi.yaml](docs/api/qaryati-openapi.yaml).
 
 To test it in Apidog, choose **Import → OpenAPI/Swagger**, select this file, set the environment base URL to
 `http://localhost:8081` and add Basic Auth credentials for protected endpoints.
+
+## Core Audit and Verification
+
+The Core and Village Management module reuses the shared `ContentAuditor` component to record supported changes:
+
+- Village creation, update and deletion.
+- Alternative village name creation.
+- Nearby place creation.
+- Previous and updated data snapshots for village updates.
+- Previous data snapshots for village deletion.
+- Acting user and operation timestamp.
+
+Village updates reset the verification status to `PENDING`, ensuring that modified information requires another review.
+
+Audit operations participate in service-level transactions. Automated integration tests verify audit records, actor identification, data snapshots and verification status changes using PostgreSQL.
 
 ## Documentation
 
@@ -345,7 +360,7 @@ Never commit real credentials or the `.env` file.
 
 | Member | Area |
 |---|---|
-| Aesha | Project setup, database, villages, village names, nearby places, Dockerization |
+| Aesha | Project setup, database design, villages, village names, nearby places, Dockerization, architecture documentation, final ERD, pagination and core audit improvements |
 | Seba | Village content modules, content verification and audit |
 | Shahd | Security, users, verification reviews, data conflicts, error handling |
 | Shereen | Geocoding integration, performance testing, API testing, ADRs |

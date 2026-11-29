@@ -158,9 +158,9 @@ The following dependencies are present in the implemented source code:
 
 | Dependent Component | Dependency | Purpose |
 |---|---|---|
-| Village | Governorate and Source | Validate administrative and source references. |
-| Village Names | Village and Source | Associate alternative names with villages and sources. |
-| Nearby Places | Village | Validate geographic relationships. |
+| Village | Governorate, Source and ContentAuditor | Validate references and audit village changes. |
+| Village Names | Village, Source and ContentAuditor | Associate alternative names with villages and sources, and audit creation. |
+| Nearby Places | Village and ContentAuditor | Validate geographic relationships and audit creation. |
 | Village Content Modules | Content and Source | Reuse shared content behavior and source validation. |
 | ContentAuditor | Audit | Record content changes. |
 | VillageContent | Source | Associate content with documented references. |
@@ -353,7 +353,7 @@ Service-level transaction boundaries support consistent business operations.
 
 Read-only transactions are used where appropriate for retrieval operations.
 
-Write transactions coordinate related database changes, including supported audit operations.
+Write transactions coordinate related database changes, including supported audit operations. Village creation, update and deletion, alternative village name creation, and nearby place creation reuse ContentAuditor within service-level transactions. Village updates reset verification status to PENDING and capture previous and updated data snapshots.
 
 Database constraints provide an additional integrity guarantee when application-level validation is insufficient.
 
@@ -449,7 +449,7 @@ The layered design supports different testing levels:
 
 The test environment uses a separate database to avoid modifying development data.
 
-Maven provides a consistent test execution process through the Maven Wrapper.
+Maven provides a consistent test execution process through the Maven Wrapper. The integrated develop branch successfully passed all 265 automated tests with zero failures, errors or skipped tests on November 29, 2026.
 
 ## 16. Architectural Limitations and Future Improvements
 
@@ -459,7 +459,7 @@ The current architecture is appropriate for the project's scope, but the followi
 - User and audit packages have mutual package-level dependencies.
 - The in-memory cache is local to a single application instance.
 - HTTP Basic authentication requires HTTPS in production.
-- Request correlation and audit coverage require final verification.
+- Core audit coverage has been verified through automated PostgreSQL integration tests. Request correlation remains an area for further verification.
 - Some search patterns may require more specialized indexing for larger datasets.
 - Additional monitoring and deployment hardening would be required for production operation.
 
