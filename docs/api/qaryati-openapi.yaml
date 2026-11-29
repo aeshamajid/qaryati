@@ -599,11 +599,15 @@ paths:
     delete:
       tags: [Villages]
       summary: Delete a village (authenticated)
+      description: >-
+        A village that still has related data (names, nearby places, content, reviews or data
+        conflicts) cannot be deleted and returns 409.
       security: [{ basicAuth: [] }]
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /api/v1/village-names:
     post:
