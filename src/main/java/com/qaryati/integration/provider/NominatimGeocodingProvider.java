@@ -70,6 +70,8 @@ public class NominatimGeocodingProvider implements GeocodingProvider {
                 .uri(uriBuilder -> uriBuilder
                         .path("/search")
                         .queryParam("q", villageName)
+                        .queryParam("countrycodes", "ps")
+                        .queryParam("addressdetails", 1)
                         .queryParam("format", "jsonv2")
                         .queryParam("limit", 10)
                         .build()
@@ -92,11 +94,11 @@ public class NominatimGeocodingProvider implements GeocodingProvider {
             String displayName = (String) location.get("display_name");
 
             if ("place".equals(category)
-                    && ("village".equals(type) || "town".equals(type))
-                    && displayName != null
-                    && (displayName.contains("Palestinian Territories")
-                    || displayName.contains("الضفة الغربية"))) {
-
+                    && ("village".equals(type)
+                    || "town".equals(type)
+                    || "hamlet".equals(type))
+                    && location.get("address") instanceof Map<?, ?> address
+                    && "ps".equals(address.get("country_code"))) {
                 double latitude = Double.parseDouble(
                         location.get("lat").toString()
                 );
