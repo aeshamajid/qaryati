@@ -196,6 +196,8 @@ Do not run the Docker application and the local application simultaneously on po
 
 ## Load Sample Data (Optional)
 
+For the real village dataset, see [Real Village Dataset](#real-village-dataset). The sample dataset is intended for development and testing only.
+
 Git Bash / Linux / macOS:
 
 ```bash
@@ -360,7 +362,40 @@ Never commit real credentials or the `.env` file.
 
 | Member | Area |
 |---|---|
-| Aesha | Project setup, database design, villages, village names, nearby places, Dockerization, architecture documentation, final ERD, pagination and core audit improvements |
-| Seba | Village content modules, content verification and audit |
+| Aesha | Project setup, database design, villages, village names, nearby places, Dockerization, architecture documentation, final ERD, pagination, core audit improvements, dataset processing, database seeding and coordinate integration |
+| Seba | Village content modules, content verification and audit, real village data and source collection |
 | Shahd | Security, users, verification reviews, data conflicts, error handling |
-| Shereen | Geocoding integration, performance testing, API testing, ADRs |
+| Shereen | Geocoding integration, performance testing, API testing, ADRs, real village data and source collection |
+
+## Real Village Dataset
+
+Qaryati includes an initial dataset covering five Palestinian villages in Nablus Governorate: Asira ash-Shamaliya, Sebastia, Awarta, Burqa, and Jamma'in.
+
+The dataset covers village identity, alternative names where available, geographical information, population records, history, historical events, landmarks, cultural heritage, economic activities, public facilities, nearby places, and source references.
+
+The real village data and source references were collected by Seba and Shereen. Aesha consolidated, structured and processed the collected data, prepared the SQL seed script, integrated the dataset into the database, and tested its accessibility through the REST API.
+
+### Loading the Dataset
+
+After starting the Docker containers, run:
+
+```powershell
+docker cp scripts/seed-real-data.sql qaryati-postgres:/tmp/seed-real-data.sql
+docker exec qaryati-postgres psql -U qaryati_user -d qaryati_db -v ON_ERROR_STOP=1 -f /tmp/seed-real-data.sql
+```
+
+The seed script uses transactions and duplicate-prevention conditions. Existing coordinates are preserved.
+
+### Data Quality and Limitations
+
+- Imported records remain pending independent verification.
+- Coordinates are obtained from OpenStreetMap contributors through Nominatim.
+- Coordinate provenance is documented in the seed script.
+- Geocoding filters results by country and settlement type. Governorate matching is not guaranteed because the external provider may omit governorate names.
+- Ambiguous village names require manual geographical validation.
+- Direct SQL seeding bypasses application-level auditing and validation.
+- The current database schema uses one location source reference for geographical information. Coordinate-specific provenance is therefore documented separately in the seed script.
+
+### Testing
+
+Following the geocoding changes, all 265 automated tests passed with zero failures, errors, or skipped tests. Geocoding was also manually tested for all five villages.
