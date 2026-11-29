@@ -322,6 +322,7 @@ Audit operations participate in service-level transactions. Automated integratio
 | [ADR-001](docs/adr/ADR-001-geocoding-provider.md) | Geocoding provider abstraction with Nominatim (OpenStreetMap) as the first provider |
 | [ADR-002](docs/adr/ADR-002-geocoding-resilience.md) | Timeouts, retry, caching and rate limiting for the geocoding integration |
 | [ADR-003](docs/adr/ADR-003-performance-testing.md) | k6 for load and performance testing |
+| [ADR-004](docs/adr/ADR-004-authentication-check-caching.md) | Caching successful BCrypt password checks for HTTP Basic (performance optimization) |
 
 ## Geocoding Integration
 
@@ -329,9 +330,13 @@ Audit operations participate in service-level transactions. Automated integratio
 village from Nominatim. The integration is built behind a `GeocodingProvider` interface and includes:
 
 - connection timeout (2 s) and read timeout (3 s)
-- one retry on connection failures (`@Retryable`)
-- caching of results (`@Cacheable`), so repeated lookups do not call Nominatim
+- one retry on connection failures, timeouts and 5xx responses (`@Retryable`); 429 is not retried
+- caching of results (`@Cacheable`, Caffeine: 1,000 entries, 24 hours), so repeated lookups do not
+  call Nominatim; "not found" is not cached
 - a rate limiter that allows at most one request per second, following the Nominatim usage policy
+- governorate matching by geography: a result must lie inside the governorate boundary, so a village
+  with the same name in another governorate (for example برقة in Ramallah) is never returned
+- `503 Service Unavailable` when Nominatim cannot be reached or fails after the retry
 
 ## Performance Results
 
@@ -341,14 +346,30 @@ Measured with k6 on the local development environment (up to 5 virtual users, 2 
 |---|---:|---:|---:|---:|---:|
 | [Read](performance/read-test-results.md): governorates and sources, public | 922 | 0% | 6.72 ms | 14.68 ms | < 500 ms ✓ |
 | [Write](performance/write-test-results.md): create, update and delete content, Basic Auth | 1,459 | 0% | 121.20 ms | 165.17 ms | < 500 ms ✓ |
-| [Geocoding](performance/geocoding-test-results.md): single request through Apidog | 1 | 0% | 1.07 s | - | - |
+| [Geocoding](performance/geocoding-test-results.md): five dataset villages and a same-name village, real Nominatim | 9 | 0% | about 1 s (cached: 0.01 s) | - | - |
 
-Writes are slower mainly because Basic Auth verifies the BCrypt password hash on every request and
-each change is also written to the audit log. See the result files for details.
+The rows above were measured before the optimization below.
+
+### Performance Optimization
+
+Profiling showed that BCrypt password verification, which Basic Auth runs on every request, took
+98–100% of the request-thread CPU time for authenticated requests. Successful checks are now cached
+for 5 minutes ([ADR-004](docs/adr/ADR-004-authentication-check-caching.md)). Same machine, same data
+and same scripts before and after:
+
+| Test | Metric | Before | After |
+|---|---|---:|---:|
+| [Authentication overhead](performance/auth-overhead-test.js) (10 VUs, 30 s) | Avg / p95 | 138.11 / 240.59 ms | 3.07 / 5.72 ms |
+| | Throughput | 72 requests/s | 3,127 requests/s |
+| [Write](performance/write-test.js) (5 VUs, 2 min) | Avg / p95 | 85.14 / 96.56 ms | 9.60 / 19.33 ms |
+| | Error rate | 0% | 0% |
+
+The full analysis is in [performance/optimization-results.md](performance/optimization-results.md).
 
 ```bash
 k6 run performance/read-test.js
 k6 run -e ADMIN_EMAIL=<admin email> -e ADMIN_PASSWORD=<admin password> performance/write-test.js
+k6 run -e ADMIN_EMAIL=<admin email> -e ADMIN_PASSWORD=<admin password> performance/auth-overhead-test.js
 ```
 
 ## Security Note
@@ -391,7 +412,7 @@ The seed script uses transactions and duplicate-prevention conditions. Existing 
 - Imported records remain pending independent verification.
 - Coordinates are obtained from OpenStreetMap contributors through Nominatim.
 - Coordinate provenance is documented in the seed script.
-- Geocoding filters results by country and settlement type. Governorate matching is not guaranteed because the external provider may omit governorate names.
+- Geocoding filters results by country and settlement type, and checks the governorate geographically against its OpenStreetMap boundary. Nominatim does not return governorate names for these villages. عصيرة الشمالية is not mapped as a village in OpenStreetMap, so geocoding returns 404 for it.
 - Ambiguous village names require manual geographical validation.
 - Direct SQL seeding bypasses application-level auditing and validation.
 - The current database schema uses one location source reference for geographical information. Coordinate-specific provenance is therefore documented separately in the seed script.
