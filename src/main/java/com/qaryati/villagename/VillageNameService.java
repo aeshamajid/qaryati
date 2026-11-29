@@ -1,6 +1,7 @@
 
 package com.qaryati.villagename;
 
+import com.qaryati.content.ContentAuditor;
 import com.qaryati.village.Village;
 import com.qaryati.village.VillageRepository;
 import com.qaryati.source.SourceRepository;
@@ -15,18 +16,23 @@ import java.util.List;
 @Service
 public class VillageNameService {
 
+    static final String AUDIT_TYPE = "VILLAGE_NAME";
+
     private final VillageNameRepository villageNameRepository;
     private final VillageRepository villageRepository;
     private final SourceRepository sourceRepository;
+    private final ContentAuditor auditor;
 
     public VillageNameService(
             VillageNameRepository villageNameRepository,
             VillageRepository villageRepository,
-            SourceRepository sourceRepository) {
+            SourceRepository sourceRepository,
+            ContentAuditor auditor) {
 
         this.villageNameRepository = villageNameRepository;
         this.villageRepository = villageRepository;
         this.sourceRepository = sourceRepository;
+        this.auditor = auditor;
     }
 
     // GET all names for a village
@@ -65,15 +71,21 @@ public class VillageNameService {
         }
 
         VillageName villageName = new VillageName();
+
         villageName.setVillage(village);
         villageName.setName(request.name());
         villageName.setNameType(request.nameType());
         villageName.setSourceId(request.sourceId());
         villageName.setVerificationStatus("PENDING");
 
-        VillageName saved = villageNameRepository.saveAndFlush(villageName);
+        VillageName saved =
+                villageNameRepository.saveAndFlush(villageName);
 
-        return toResponse(saved);
+        VillageNameResponse created = toResponse(saved);
+
+        auditor.created(AUDIT_TYPE, created.id(), created);
+
+        return created;
     }
 
     // Convert entity to response DTO
