@@ -435,6 +435,18 @@ Environment variables provide database credentials and optional administrator bo
 
 The current Docker Compose configuration is intended for local development and demonstration. A production deployment would require additional operational controls, including HTTPS, restricted database exposure, and managed secrets.
 
+### Environment Configuration Strategy
+
+Qaryati separates development and testing configurations to prevent automated tests from modifying application data when the test profile is active and the test database is correctly configured.
+
+- **Development:** Uses the `qaryati_db` PostgreSQL database and runs locally or through Docker Compose.
+- **Testing:** Uses `application-test.properties` and a separate `qaryati_test_db` database. The database URL can be overridden through `QARYATI_TEST_DB_URL`.
+- **Production:** A dedicated production configuration is not currently provided. Production deployment would require HTTPS, restricted database access, secure secret management and appropriate operational monitoring.
+
+Database passwords are externalized through environment configuration rather than hardcoded in application properties.
+
+Flyway manages schema changes, while Hibernate automatic schema modification is disabled. Open Session in View is also disabled to maintain explicit persistence and transaction boundaries.
+
 ## 15. Testability and Quality Assurance
 
 The layered design supports different testing levels:
@@ -450,6 +462,18 @@ The layered design supports different testing levels:
 The test environment uses a separate database to avoid modifying development data.
 
 Maven provides a consistent test execution process through the Maven Wrapper. The integrated develop branch successfully passed all 265 automated tests with zero failures, errors or skipped tests on November 29, 2026.
+
+### Mocking and Test Data Strategy
+
+Unit tests use JUnit 5 and Mockito to isolate service-layer business logic from external dependencies, including repositories and audit components.
+
+Mocking allows validation rules, pagination, sorting, business logic and error conditions to be tested independently without requiring a database connection.
+
+Integration tests complement unit tests by using a separate PostgreSQL database (`qaryati_test_db`) to validate database interactions, persistence, security, verification workflows and audit behavior.
+
+Flyway manages the database schema in both development and testing environments, reducing inconsistencies between environments.
+
+The real village dataset is intended for demonstration and manual API testing rather than being a prerequisite for isolated unit tests.
 
 ## 16. Architectural Limitations and Future Improvements
 
