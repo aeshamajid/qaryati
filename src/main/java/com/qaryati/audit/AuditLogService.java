@@ -3,10 +3,13 @@ package com.qaryati.audit;
 
 import com.qaryati.user.User;
 import com.qaryati.user.UserRepository;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 @Service
 public class AuditLogService {
@@ -35,7 +38,8 @@ public class AuditLogService {
         Authentication authentication =
                 SecurityContextHolder.getContext().getAuthentication();
 
-        if (authentication != null && authentication.isAuthenticated()
+        if (authentication != null
+                && authentication.isAuthenticated()
                 && !"anonymousUser".equals(authentication.getName())) {
 
             User actor = userRepository.findByEmail(authentication.getName())
@@ -43,6 +47,21 @@ public class AuditLogService {
 
             if (actor != null) {
                 log.setActorUserId(actor.getId());
+            }
+        }
+
+        // Get request ID from the current HTTP request
+        ServletRequestAttributes attributes =
+                (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+
+        if (attributes != null) {
+            HttpServletRequest request = attributes.getRequest();
+
+            String currentRequestId =
+                    (String) request.getAttribute("requestId");
+
+            if (currentRequestId != null) {
+                requestId = currentRequestId;
             }
         }
 

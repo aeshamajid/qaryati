@@ -8,8 +8,9 @@ This document describes how Qaryati authenticates users, which roles can do what
 - **Users are stored in the database** (`users` table). `CustomUserDetailsService` loads a user by email, and a `DaoAuthenticationProvider` checks the password.
 - **Passwords are hashed with BCrypt** (`PasswordConfig`); plain-text passwords are never stored or returned.
 - **Inactive accounts cannot log in.** An administrator can deactivate an account without deleting it.
-  *Initial administrator.* On startup, if the users table is empty and the QARYATI_ADMIN_EMAIL and QARYATI_ADMIN_PASSWORD environment variables are set, BootstrapAdminRunner creates the first ADMIN account. Administrator credentials are never stored in the source code.
+- **Initial administrator.** On startup, if the users table is empty and the `QARYATI_ADMIN_EMAIL` and `QARYATI_ADMIN_PASSWORD` environment variables are set, `BootstrapAdminRunner` creates the first ADMIN account. Administrator credentials are never stored in the source code.
 - **CSRF protection is disabled** because the API is used by non-browser clients that send credentials explicitly with each request.
+- **Stateless session management.** The API uses `SessionCreationPolicy.STATELESS`, so the server does not create or maintain HTTP sessions for authentication. Each request must include its authentication credentials.
 
 ## 2. Roles and permissions
 
@@ -24,6 +25,8 @@ Anonymous visitors can read public village information.
 | Operation | Anonymous | EDITOR | REVIEWER | ADMIN |
 |---|---|---|---|---|
 | Read villages, sources, governorates and village content | ✅ | ✅ | ✅ | ✅ |
+| Create / update villages | ❌ | ✅ | ❌ | ✅ |
+| Delete villages | ❌ | ❌ | ❌ | ✅ |
 | Create / update village content | ❌ | ✅ | ❌ | ✅ |
 | Delete village content | ❌ | ❌ | ❌ | ✅ |
 | Create and read verification reviews | ❌ | ❌ | ✅ | ✅ |
@@ -33,10 +36,11 @@ Anonymous visitors can read public village information.
 | Read audit logs | ❌ | ❌ | ❌ | ✅ |
 
 Rules are enforced in two layers:
-- `SecurityConfig` defines which `GET` endpoints are public; every other request must be authenticated.
-- `@EnableMethodSecurity` with `@PreAuthorize` on each controller method checks the role.
 
-Unauthenticated requests receive **401** and authenticated users without the required role receive **403**, both in the shared JSON error format.
+- `SecurityConfig` defines which `GET` endpoints are public; every other request must be authenticated.
+- `@EnableMethodSecurity` with `@PreAuthorize` on controller methods checks the user's role.
+
+Unauthenticated requests receive **401**, and authenticated users without the required role receive **403**, both in the shared JSON error format.
 
 ## 3. User management
 
@@ -66,6 +70,7 @@ Base path: `/api/v1/verification-reviews` (ADMIN, REVIEWER)
 A review references a record by `recordType` and `recordId`. Supported types: `VILLAGE`, `POPULATION_RECORD`, `VILLAGE_HISTORY`, `HISTORICAL_EVENT`, `LANDMARK`, `CULTURAL_HERITAGE`, `ECONOMIC_ACTIVITY`, `FACILITY`.
 
 When a review is created:
+
 1. The record must exist and belong to the given village, otherwise the request is rejected (400).
 2. The reviewer is taken from the authenticated user.
 3. The decision updates the record's verification status:
@@ -106,11 +111,17 @@ Base path: `/api/v1/audit-logs` (ADMIN only)
 | `GET` | `/api/v1/audit-logs/entity/{entityType}/{entityId}` | History of one record |
 | `GET` | `/api/v1/audit-logs/action/{action}` | Entries by action |
 
-Each entry stores the acting user, the entity type and id, the action, the old and new values as JSON, a request id field and a timestamp.
+Each entry stores the acting user, the entity type and id, the action, the old and new values as JSON, a request ID field and a timestamp.
 
-Recorded actions include user management, verification reviews (`VERIFICATION_REVIEW`), data conflict operations, and supported create/update/delete operations on village content (`CREATE`, `UPDATE`, `DELETE`). Core audit coverage includes village creation, update and deletion, alternative village name creation, and nearby place creation. The acting user is resolved from the security context by `AuditLogService`.
+Recorded actions include user management, verification reviews (`VERIFICATION_REVIEW`), data conflict operations, and supported create/update/delete operations on village content (`CREATE`, `UPDATE`, `DELETE`). Core audit coverage includes village creation, update and deletion, alternative village name creation, and nearby place creation.
 
-Core audit operations reuse the shared ContentAuditor component and participate in service-level transactions. Village updates capture previous and updated snapshots, while deletions capture the previous state. Request correlation is not yet verified end to end.
+The acting user is resolved from the security context by `AuditLogService`.
+
+Core audit operations reuse the shared `ContentAuditor` component and participate in service-level transactions. Village updates capture previous and updated snapshots, while deletions capture the previous state.
+
+**Request ID correlation** is implemented using `RequestIdFilter`. The filter accepts an incoming `X-Request-ID` header or generates a UUID when one is not provided. It adds the request ID to the response header and makes it available to `AuditLogService`, which stores it in the audit log.
+
+Request ID correlation has been tested end to end, including checking the response header and the corresponding database record.
 
 ## 7. Error handling
 
@@ -127,7 +138,13 @@ All errors use the shared JSON format produced by `GlobalExceptionHandler` and `
 }
 ```
 
-## 8. Testing
+## 8. Rate Limiting
+
+The Nominatim geocoding integration uses `NominatimRateLimiter` to limit requests to one request per second, respecting the external service's usage policy.
+
+This rate limiter applies only to Nominatim requests. API-wide rate limiting for Qaryati endpoints is not currently implemented.
+
+## 9. Testing
 
 | Test class | What it covers |
 |---|---|

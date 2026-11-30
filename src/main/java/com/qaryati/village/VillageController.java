@@ -5,7 +5,7 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-
+import org.springframework.security.access.prepost.PreAuthorize;
 @RestController
 @RequestMapping("/api/v1/villages")
 public class VillageController {
@@ -43,7 +43,7 @@ public class VillageController {
     public VillageResponse getVillageById(@PathVariable Long id) {
         return villageService.getVillageById(id);
     }
-
+    @PreAuthorize("hasAnyRole('ADMIN', 'EDITOR')")
     // POST - Create a new village
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -52,7 +52,7 @@ public class VillageController {
 
         return villageService.createVillage(request);
     }
-
+    @PreAuthorize("hasAnyRole('ADMIN', 'EDITOR')")
     // PUT - Update an existing village
     @PutMapping("/{id}")
     public VillageResponse updateVillage(
@@ -62,7 +62,7 @@ public class VillageController {
         return villageService.updateVillage(id, request);
     }
 
-
+    @PreAuthorize("hasRole('ADMIN')")
     // DELETE - Delete a village by ID
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
