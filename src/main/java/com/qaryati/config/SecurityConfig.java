@@ -13,7 +13,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
-
+import org.springframework.security.config.http.SessionCreationPolicy;
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
@@ -56,7 +56,8 @@ public class SecurityConfig {
         http
                 .csrf(csrf -> csrf.disable())
                 .authenticationProvider(authenticationProvider)
-
+                .sessionManagement(session ->
+                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // Add RequestIdFilter before Basic Authentication
                 .addFilterBefore(requestIdFilter, BasicAuthenticationFilter.class)
 
