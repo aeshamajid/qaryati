@@ -1,15 +1,19 @@
 # Qaryati - Performance Optimization: Before and After
 
-## 1. Summary
+## 1. Summary (final, after all team changes were merged)
+
+Measured on 2026-11-30 on the final integrated code, which includes the Content Modules review and
+the Security & Logging changes (request ID filter, stateless sessions, village role checks).
+See section 5.
 
 | | Before | After | Change |
 |---|---:|---:|---:|
-| Authenticated request, average | 138.11 ms | 3.07 ms | 45× faster |
-| Authenticated request, p95 | 240.59 ms | 5.72 ms | 42× faster |
-| Authenticated throughput (10 VUs) | 2,173 requests in 30 s | 93,804 requests in 30 s | 43× more |
-| Write workload, average | 85.14 ms | 9.60 ms | 8.9× faster |
-| Write workload, p95 | 96.56 ms | 19.33 ms | 5.0× faster |
-| Error rate (all runs) | 0% | 0% | none |
+| Authenticated request, average | 148.14 ms | 4.84 ms | 31× faster |
+| Authenticated request, p95 | 200.37 ms | 9.93 ms | 20× faster |
+| Authenticated throughput (10 VUs) | 2,026 requests in 30 s | 59,981 requests in 30 s | 30× more |
+| Write workload, average | 84.78 ms | 8.60 ms | 9.9× faster |
+| Write workload, p95 | 93.63 ms | 13.43 ms | 7.0× faster |
+| Error rate | 0% | 0% | none |
 
 **Bottleneck:** BCrypt password verification on every authenticated request.
 **Optimization:** successful password checks are cached for 5 minutes (`CachingDaoAuthenticationProvider`).
@@ -84,7 +88,10 @@ Alternatives that were rejected:
 - **Sessions or tokens instead of HTTP Basic:** this changes the API contract and the security design,
   which is too large a change at this stage of the project.
 
-## 4. Before and After Tests
+## 4. Before and After Tests (first round, 2026-11-29)
+
+This first round was measured before the other team members' final changes were merged. The final
+measurements are in section 5.
 
 ### 4.1 Test conditions (identical for both runs)
 
@@ -135,7 +142,77 @@ event, and then waits 1 s.
 The write workload is paced by the 1-second pause in each iteration, so its throughput rises less than
 the response time falls. The test's own teardown removed all test data in both runs.
 
-## 5. Limitations
+## 5. Final Measurements After Integration (2026-11-30)
+
+### 5.1 Why they were repeated
+
+The Security & Logging changes add work to every request:
+
+- a `RequestIdFilter` that creates an `X-Request-ID` and puts it in the logging MDC;
+- stateless session handling;
+- role checks on village writes.
+
+The measurements were therefore repeated on the final code.
+
+### 5.2 Code measured
+
+| Run | Code | Content |
+|---|---|---|
+| Before | `2b9d3ee` | `develop` with the Content Modules review (#25) and Security & Logging (#26), without the optimization. Identical to `develop` at `052d946` |
+| After | `c213925` | The same code plus this optimization. Identical to `feature/shereen-final-performance` after merging `develop` |
+
+The same conditions as section 4.1 applied: same machine, same database and real dataset, same k6
+scripts, a fresh Docker build for each run and an 8-second warm-up. All 293 automated tests passed on
+the "after" code.
+
+### 5.3 Authentication overhead (`auth-overhead-test.js`, 10 VUs, 30 s per scenario)
+
+| Metric | Before (anonymous) | Before (authenticated) | After (anonymous) | After (authenticated) |
+|---|---:|---:|---:|---:|
+| Average | 4.20 ms | 148.14 ms | 5.26 ms | **4.84 ms** |
+| Median | 3.23 ms | 144.31 ms | 3.44 ms | **3.74 ms** |
+| p90 | 7.41 ms | 189.28 ms | 10.13 ms | **7.57 ms** |
+| p95 | 9.70 ms | 200.37 ms | 14.59 ms | **9.93 ms** |
+| Max | 146.00 ms | 273.57 ms | 366.76 ms | **1,160 ms** |
+| Requests in 30 s | 69,076 | 2,026 | 55,322 | **59,981** |
+| Throughput | 2,303/s | 68/s | 1,844/s | **1,999/s** |
+| Error rate | 0% | 0% | 0% | 0% |
+
+After the optimization, authenticated requests are as fast as anonymous ones. The single maximum
+of 1.16 s in the "after" run is one outlier among 59,981 requests; p95 is 9.93 ms. Absolute
+throughput is lower than in the first round for both scenarios. That is because of the extra
+per-request work and normal variation between runs on a development machine.
+
+### 5.4 Write workload (`write-test.js`, ramp to 5 VUs over 2 minutes, ADMIN account)
+
+| Metric | Before | After |
+|---|---:|---:|
+| Iterations | 329 | 449 |
+| HTTP requests | 1,649 | 2,249 |
+| Throughput | 13.5 requests/s | 18.6 requests/s |
+| Average | 84.78 ms | **8.60 ms** |
+| Median | 84.21 ms | **7.90 ms** |
+| p90 | 90.77 ms | **11.45 ms** |
+| p95 | 93.63 ms | **13.43 ms** |
+| Max | 412.65 ms | 260.50 ms |
+| Checks passed | 100% | 100% |
+| Error rate | 0% | 0% |
+
+### 5.5 Discarded run
+
+The first attempt of the final "before" write test was discarded. One request took 40.66 s, two
+requests failed with "connection forcibly closed by the remote host", and the run completed only 60
+iterations instead of about 330. The authentication test of the same build, run just before it, was
+normal (p95 217.33 ms).
+
+The run was repeated on the same build with no other change, and the repeat was clean: 0 errors,
+p95 93.63 ms, matching the first round's 96.56 ms. The failure was therefore a temporary problem of
+the local Docker environment, not of the code. The discarded run's numbers are not used anywhere.
+
+Raw k6 summaries: `results/final-before-*.json` and `results/final-after-*.json`. The first round
+is in `results/before-*.json` and `results/after-*.json`.
+
+## 6. Limitations
 
 - Measurements come from a local development environment, not from production hardware.
 - The cache helps clients that send the same credentials repeatedly, as API clients and the k6 tests
@@ -143,10 +220,10 @@ the response time falls. The test's own teardown removed all test data in both r
   still costs one BCrypt check.
 - Each application instance keeps its own cache. With several instances, each one verifies a password
   once per 5 minutes.
-- The final measurements must be repeated after the Security & Logging changes (request ID / MDC)
-  and the Content Modules changes are merged into `develop`, because they also run on every request.
+- Results vary between runs on a development machine, so compare before and after within the same
+  round, not across rounds.
 
-## 6. How to Reproduce
+## 7. How to Reproduce
 
 ```bash
 # Real dataset (local database only)

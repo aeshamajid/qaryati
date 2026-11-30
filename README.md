@@ -354,14 +354,16 @@ The rows above were measured before the optimization below.
 
 Profiling showed that BCrypt password verification, which Basic Auth runs on every request, took
 98–100% of the request-thread CPU time for authenticated requests. Successful checks are now cached
-for 5 minutes ([ADR-004](docs/adr/ADR-004-authentication-check-caching.md)). Same machine, same data
-and same scripts before and after:
+for 5 minutes ([ADR-004](docs/adr/ADR-004-authentication-check-caching.md)).
+
+Final measurements on 2026-11-30, on the integrated code including all team changes. The same
+machine, data and scripts were used before and after:
 
 | Test | Metric | Before | After |
 |---|---|---:|---:|
-| [Authentication overhead](performance/auth-overhead-test.js) (10 VUs, 30 s) | Avg / p95 | 138.11 / 240.59 ms | 3.07 / 5.72 ms |
-| | Throughput | 72 requests/s | 3,127 requests/s |
-| [Write](performance/write-test.js) (5 VUs, 2 min) | Avg / p95 | 85.14 / 96.56 ms | 9.60 / 19.33 ms |
+| [Authentication overhead](performance/auth-overhead-test.js) (10 VUs, 30 s) | Avg / p95 | 148.14 / 200.37 ms | 4.84 / 9.93 ms |
+| | Throughput | 68 requests/s | 1,999 requests/s |
+| [Write](performance/write-test.js) (5 VUs, 2 min) | Avg / p95 | 84.78 / 93.63 ms | 8.60 / 13.43 ms |
 | | Error rate | 0% | 0% |
 
 The full analysis is in [performance/optimization-results.md](performance/optimization-results.md).

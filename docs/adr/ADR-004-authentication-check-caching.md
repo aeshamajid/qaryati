@@ -10,7 +10,8 @@ request. Passwords are stored as BCrypt hashes (cost 10).
 Load testing with k6 and profiling with Java Flight Recorder showed that BCrypt verification was the
 bottleneck for every authenticated request:
 
-- The same endpoint took 2.22 ms on average anonymously and 138.11 ms with authentication.
+- The same endpoint took 2.22 ms on average anonymously and 138.11 ms with authentication
+  (first measurement, 2026-11-29).
 - 98–100% of the request-thread CPU samples in the authenticated phase were inside `BCrypt.key`.
 
 The details are in [performance/optimization-results.md](../../performance/optimization-results.md).
@@ -31,9 +32,9 @@ remembers a successful password check for 5 minutes:
 ## Consequences
 
 ### Positive
-- Authenticated requests: the average dropped from 138.11 ms to 3.07 ms, the p95 from 240.59 ms to
-  5.72 ms, and throughput rose 43 times.
-- Write workload: the average dropped from 85.14 ms to 9.60 ms.
+- Authenticated requests: the average dropped from 148.14 ms to 4.84 ms, the p95 from 200.37 ms to
+  9.93 ms, and throughput rose 30 times. These are the final measurements on the integrated code.
+- Write workload: the average dropped from 84.78 ms to 8.60 ms, and the p95 from 93.63 ms to 13.43 ms.
 - No change to the API contract, the clients or the stored password hashes.
 - Brute-force attempts stay as slow as before.
 

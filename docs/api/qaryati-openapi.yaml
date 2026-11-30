@@ -565,7 +565,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
     post:
       tags: [Villages]
-      summary: Create a village (authenticated)
+      summary: Create a village (ADMIN, EDITOR)
       security: [{ basicAuth: [] }]
       requestBody:
         required: true
@@ -574,6 +574,7 @@ paths:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Village' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
   /api/v1/villages/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
@@ -586,7 +587,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
     put:
       tags: [Villages]
-      summary: Update a village (authenticated)
+      summary: Update a village (ADMIN, EDITOR)
       security: [{ basicAuth: [] }]
       requestBody:
         required: true
@@ -595,10 +596,11 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Village' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     delete:
       tags: [Villages]
-      summary: Delete a village (authenticated)
+      summary: Delete a village (ADMIN)
       description: >-
         A village that still has related data (names, nearby places, content, reviews or data
         conflicts) cannot be deleted and returns 409.
@@ -606,6 +608,7 @@ paths:
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 

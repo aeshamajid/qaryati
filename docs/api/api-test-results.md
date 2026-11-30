@@ -40,10 +40,37 @@ The automated run covered 65 operations. It creates its own test village and lea
 |---|---|
 | `DELETE /villages/{id}` returns 409 when related data exists, but the spec listed only 204, 401 and 404 | `409` added to the spec |
 | Geocoding returns 503 when Nominatim fails (new behaviour) | `503` added to the spec |
-| `DELETE /villages/{id}` is allowed for any authenticated user, while content deletion requires `ADMIN` | Reported to the Security & Verification owner. Not changed here |
+| `DELETE /villages/{id}` is allowed for any authenticated user, while content deletion requires `ADMIN` | Reported to the Security & Verification owner and fixed in #26: create and update need `ADMIN`/`EDITOR`, delete needs `ADMIN`. `403` added to the spec |
 | Village names, nearby places and data conflicts have no DELETE endpoint, so a village cannot be fully removed through the API | Documented in the spec description |
 
-## 4. Apidog
+## 4. Final Check After Integration (2026-11-30)
+
+The contract check was repeated on the final integrated code. That code is `develop` with the
+Security & Logging changes (#26), merged into `feature/shereen-final-performance`, and runs in Docker.
+
+| Metric | Result |
+|---|---:|
+| Automated checks (status and schema) | 75 / 75 passed |
+| Schema mismatches | 0 |
+
+The Security & Logging changes restrict village writes by role, so `403` was added to the spec for
+creating, updating and deleting a village. The rules were checked with temporary `EDITOR` and
+`REVIEWER` accounts, which were deactivated afterwards:
+
+| Request | Expected | Actual |
+|---|---:|---:|
+| POST village as REVIEWER | 403 | 403 |
+| POST village as EDITOR | 201 | 201 |
+| PUT village as REVIEWER | 403 | 403 |
+| PUT village as EDITOR | 200 | 200 |
+| DELETE village as EDITOR | 403 | 403 |
+| DELETE village as REVIEWER | 403 | 403 |
+| DELETE village without credentials | 401 | 401 |
+| DELETE village as ADMIN | 204 | 204 |
+
+Every response, including errors, carried an `X-Request-ID` header. Errors used the shared JSON error format.
+
+## 5. Apidog
 
 On 2026-11-30 the updated specification was imported into the team's Apidog project:
 
