@@ -311,6 +311,7 @@ Audit operations participate in service-level transactions. Automated integratio
 | [Village content modules](docs/content-modules.md) | Data model, REST API, access rules, verification and testing of the seven content modules |
 | [Data quality](docs/data-quality.md) | Missing and conflicting data strategy, validation rules and the real dataset review |
 | [Security, verification, conflicts and audit](docs/security-and-verification.md) | Authentication, roles, user management, verification reviews, data conflicts, audit logs and error handling |
+| [Security and operational decisions](docs/security-decisions.md) | Authentication, token lifetime, CSRF, CORS, rate limiting, HTTPS, configuration environments and logging decisions |
 | [OpenAPI specification](docs/api/qaryati-openapi.yaml) | Every endpoint with parameters, request bodies and responses (importable into Apidog) |
 | [Software architecture and engineering decisions](docs/architecture.md) | Architecture diagrams, module boundaries, technology stack, design alternatives and engineering trade-offs |
 | [Initial database ERD](docs/initial-database-erd.pdf) | Original database design baseline |
