@@ -1,5 +1,6 @@
 package com.qaryati.landmark;
 
+import com.qaryati.content.ContentAuditor;
 import com.qaryati.content.VillageGuard;
 import com.qaryati.source.Source;
 import com.qaryati.source.SourceRepository;
@@ -13,16 +14,21 @@ import java.util.List;
 @Service
 public class LandmarkService {
 
+    static final String AUDIT_TYPE = "LANDMARK";
+
     private final LandmarkRepository repository;
     private final SourceRepository sourceRepository;
     private final VillageGuard villageGuard;
+    private final ContentAuditor auditor;
 
     public LandmarkService(LandmarkRepository repository,
                            SourceRepository sourceRepository,
-                           VillageGuard villageGuard) {
+                           VillageGuard villageGuard,
+                           ContentAuditor auditor) {
         this.repository = repository;
         this.sourceRepository = sourceRepository;
         this.villageGuard = villageGuard;
+        this.auditor = auditor;
     }
 
     /** Lists the village landmarks alphabetically, optionally filtered by type. */
@@ -49,7 +55,11 @@ public class LandmarkService {
         Landmark landmark = new Landmark();
         landmark.setVillageId(villageId);
         apply(landmark, request, source);
-        return LandmarkResponse.from(repository.save(landmark));
+
+        Landmark saved = repository.save(landmark);
+        LandmarkResponse created = LandmarkResponse.from(saved);
+        auditor.created(AUDIT_TYPE, saved.getId(), created);
+        return created;
     }
 
     @Transactional
@@ -58,14 +68,21 @@ public class LandmarkService {
         validateCoordinates(request);
         Source source = findSource(request.sourceId());
 
+        LandmarkResponse before = LandmarkResponse.from(landmark);
         apply(landmark, request, source);
         landmark.markPendingReview();
-        return LandmarkResponse.from(repository.save(landmark));
+
+        LandmarkResponse after = LandmarkResponse.from(repository.save(landmark));
+        auditor.updated(AUDIT_TYPE, id, before, after);
+        return after;
     }
 
     @Transactional
     public void delete(Long villageId, Long id) {
-        repository.delete(findLandmark(villageId, id));
+        Landmark landmark = findLandmark(villageId, id);
+        LandmarkResponse before = LandmarkResponse.from(landmark);
+        repository.delete(landmark);
+        auditor.deleted(AUDIT_TYPE, id, before);
     }
 
     private void apply(Landmark landmark, LandmarkRequest request, Source source) {

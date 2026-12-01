@@ -1,5 +1,6 @@
 package com.qaryati.heritage;
 
+import com.qaryati.content.ContentAuditor;
 import com.qaryati.content.VillageGuard;
 import com.qaryati.source.Source;
 import com.qaryati.source.SourceRepository;
@@ -13,16 +14,21 @@ import java.util.List;
 @Service
 public class CulturalHeritageService {
 
+    static final String AUDIT_TYPE = "CULTURAL_HERITAGE";
+
     private final CulturalHeritageRepository repository;
     private final SourceRepository sourceRepository;
     private final VillageGuard villageGuard;
+    private final ContentAuditor auditor;
 
     public CulturalHeritageService(CulturalHeritageRepository repository,
                                    SourceRepository sourceRepository,
-                                   VillageGuard villageGuard) {
+                                   VillageGuard villageGuard,
+                                   ContentAuditor auditor) {
         this.repository = repository;
         this.sourceRepository = sourceRepository;
         this.villageGuard = villageGuard;
+        this.auditor = auditor;
     }
 
     /** Lists the village heritage alphabetically, optionally filtered by type. */
@@ -48,7 +54,11 @@ public class CulturalHeritageService {
         CulturalHeritage heritage = new CulturalHeritage();
         heritage.setVillageId(villageId);
         apply(heritage, request, source);
-        return CulturalHeritageResponse.from(repository.save(heritage));
+
+        CulturalHeritage saved = repository.save(heritage);
+        CulturalHeritageResponse created = CulturalHeritageResponse.from(saved);
+        auditor.created(AUDIT_TYPE, saved.getId(), created);
+        return created;
     }
 
     @Transactional
@@ -56,14 +66,21 @@ public class CulturalHeritageService {
         CulturalHeritage heritage = findHeritage(villageId, id);
         Source source = findSource(request.sourceId());
 
+        CulturalHeritageResponse before = CulturalHeritageResponse.from(heritage);
         apply(heritage, request, source);
         heritage.markPendingReview();
-        return CulturalHeritageResponse.from(repository.save(heritage));
+
+        CulturalHeritageResponse after = CulturalHeritageResponse.from(repository.save(heritage));
+        auditor.updated(AUDIT_TYPE, id, before, after);
+        return after;
     }
 
     @Transactional
     public void delete(Long villageId, Long id) {
-        repository.delete(findHeritage(villageId, id));
+        CulturalHeritage heritage = findHeritage(villageId, id);
+        CulturalHeritageResponse before = CulturalHeritageResponse.from(heritage);
+        repository.delete(heritage);
+        auditor.deleted(AUDIT_TYPE, id, before);
     }
 
     private void apply(CulturalHeritage heritage, CulturalHeritageRequest request, Source source) {

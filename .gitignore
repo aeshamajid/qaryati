@@ -49,3 +49,6 @@ build/
 *.rar
 hs_err_pid*
 replay_pid*
+
+### k6 raw output (summaries are kept in performance/*-results.md) ###
+performance/*-results.json

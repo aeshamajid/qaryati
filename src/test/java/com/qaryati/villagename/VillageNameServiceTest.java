@@ -1,6 +1,7 @@
 
 package com.qaryati.villagename;
 
+import com.qaryati.content.ContentAuditor;
 import com.qaryati.source.SourceRepository;
 import com.qaryati.village.Village;
 import com.qaryati.village.VillageRepository;
@@ -8,6 +9,7 @@ import com.qaryati.village.VillageRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.Optional;
@@ -27,11 +29,15 @@ class VillageNameServiceTest {
     private final SourceRepository sourceRepository =
             mock(SourceRepository.class);
 
+    private final ContentAuditor auditor =
+            mock(ContentAuditor.class);
+
     private final VillageNameService service =
             new VillageNameService(
                     nameRepository,
                     villageRepository,
-                    sourceRepository
+                    sourceRepository,
+                    auditor
             );
 
     private VillageNameRequest validRequest() {
@@ -45,12 +51,14 @@ class VillageNameServiceTest {
 
     @Test
     void shouldReturnNamesForExistingVillage() {
-        when(villageRepository.existsById(1L)).thenReturn(true);
+        when(villageRepository.existsById(1L))
+                .thenReturn(true);
 
         Village village = mock(Village.class);
         when(village.getId()).thenReturn(1L);
 
         VillageName name = new VillageName();
+
         name.setVillage(village);
         name.setName("اسم بديل");
         name.setNameType("ALTERNATIVE");
@@ -66,11 +74,14 @@ class VillageNameServiceTest {
         assertEquals("اسم بديل", result.get(0).name());
         assertEquals(1L, result.get(0).villageId());
         assertEquals("PENDING", result.get(0).verificationStatus());
+
+        verifyNoInteractions(auditor);
     }
 
     @Test
     void shouldReturnEmptyListWhenVillageHasNoNames() {
-        when(villageRepository.existsById(1L)).thenReturn(true);
+        when(villageRepository.existsById(1L))
+                .thenReturn(true);
 
         when(nameRepository.findByVillageId(1L))
                 .thenReturn(List.of());
@@ -79,11 +90,14 @@ class VillageNameServiceTest {
                 service.getNamesByVillageId(1L);
 
         assertTrue(result.isEmpty());
+
+        verifyNoInteractions(auditor);
     }
 
     @Test
     void shouldReturn404WhenVillageDoesNotExistForGet() {
-        when(villageRepository.existsById(999L)).thenReturn(false);
+        when(villageRepository.existsById(999L))
+                .thenReturn(false);
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
@@ -92,7 +106,10 @@ class VillageNameServiceTest {
 
         assertEquals(404, exception.getStatusCode().value());
 
-        verify(nameRepository, never()).findByVillageId(any());
+        verify(nameRepository, never())
+                .findByVillageId(any());
+
+        verifyNoInteractions(auditor);
     }
 
     @Test
@@ -107,7 +124,10 @@ class VillageNameServiceTest {
 
         assertEquals(404, exception.getStatusCode().value());
 
-        verify(nameRepository, never()).saveAndFlush(any());
+        verify(nameRepository, never())
+                .saveAndFlush(any());
+
+        verifyNoInteractions(auditor);
     }
 
     @Test
@@ -134,23 +154,36 @@ class VillageNameServiceTest {
 
         assertEquals(400, exception.getStatusCode().value());
 
-        verify(nameRepository, never()).saveAndFlush(any());
+        verify(nameRepository, never())
+                .saveAndFlush(any());
+
+        verifyNoInteractions(auditor);
     }
 
     @Test
     void shouldCreateVillageNameWithPendingStatus() {
         Village village = mock(Village.class);
+
         when(village.getId()).thenReturn(1L);
 
         when(villageRepository.findById(1L))
                 .thenReturn(Optional.of(village));
 
         when(nameRepository.saveAndFlush(any(VillageName.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                .thenAnswer(invocation -> {
+                    VillageName name = invocation.getArgument(0);
+
+                    ReflectionTestUtils.setField(
+                            name, "id", 10L
+                    );
+
+                    return name;
+                });
 
         VillageNameResponse response =
                 service.createVillageName(validRequest());
 
+        assertEquals(10L, response.id());
         assertEquals(1L, response.villageId());
         assertEquals("اسم بديل", response.name());
         assertEquals("ALTERNATIVE", response.nameType());
@@ -159,9 +192,66 @@ class VillageNameServiceTest {
         ArgumentCaptor<VillageName> captor =
                 ArgumentCaptor.forClass(VillageName.class);
 
-        verify(nameRepository).saveAndFlush(captor.capture());
+        verify(nameRepository)
+                .saveAndFlush(captor.capture());
 
-        assertEquals("PENDING",
-                captor.getValue().getVerificationStatus());
+        assertEquals(
+                "PENDING",
+                captor.getValue().getVerificationStatus()
+        );
+
+        // Verify that village name creation is audited
+        verify(auditor).created(
+                "VILLAGE_NAME",
+                10L,
+                response
+        );
+    }
+
+    @Test
+    void shouldCreateVillageNameWithValidSourceAndRecordAudit() {
+        Village village = mock(Village.class);
+
+        when(village.getId()).thenReturn(1L);
+
+        when(villageRepository.findById(1L))
+                .thenReturn(Optional.of(village));
+
+        when(sourceRepository.existsById(5L))
+                .thenReturn(true);
+
+        VillageNameRequest request = new VillageNameRequest(
+                1L,
+                "اسم تاريخي",
+                "ALTERNATIVE",
+                5L
+        );
+
+        when(nameRepository.saveAndFlush(any(VillageName.class)))
+                .thenAnswer(invocation -> {
+                    VillageName name = invocation.getArgument(0);
+
+                    ReflectionTestUtils.setField(
+                            name, "id", 11L
+                    );
+
+                    return name;
+                });
+
+        VillageNameResponse response =
+                service.createVillageName(request);
+
+        assertEquals(11L, response.id());
+        assertEquals(1L, response.villageId());
+        assertEquals(5L, response.sourceId());
+        assertEquals("PENDING", response.verificationStatus());
+
+        verify(sourceRepository).existsById(5L);
+
+        verify(auditor).created(
+                "VILLAGE_NAME",
+                11L,
+                response
+        );
     }
 }

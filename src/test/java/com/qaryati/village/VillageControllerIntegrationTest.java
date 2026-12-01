@@ -10,11 +10,12 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+
 import com.qaryati.governorate.Governorate;
 import com.qaryati.governorate.GovernorateRepository;
 import org.springframework.transaction.annotation.Transactional;
 
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -22,6 +23,7 @@ class VillageControllerIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
     @Autowired
     private GovernorateRepository governorateRepository;
 
@@ -33,8 +35,12 @@ class VillageControllerIntegrationTest {
                         .param("size", "10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").isArray())
-                .andExpect(jsonPath("$.totalElements").isNumber())
-                .andExpect(jsonPath("$.totalPages").isNumber());
+                .andExpect(jsonPath("$.page.totalElements").isNumber())
+                .andExpect(jsonPath("$.page.totalPages").isNumber())
+                .andExpect(jsonPath("$.page.number").value(0))
+                .andExpect(jsonPath("$.page.size").value(10))
+                .andExpect(jsonPath("$.pageable").doesNotExist())
+                .andExpect(jsonPath("$.totalElements").doesNotExist());
     }
 
     // 2. Search by village name
@@ -179,7 +185,7 @@ class VillageControllerIntegrationTest {
     @Test
     void deleteNonexistentVillageReturnsNotFound() throws Exception {
         mockMvc.perform(delete("/api/v1/villages/999999999")
-                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("testuser")))
+                        .with(user("testuser").roles("ADMIN")))
                 .andExpect(status().isNotFound());
     }
 
@@ -196,15 +202,15 @@ class VillageControllerIntegrationTest {
 
         // Create a temporary village
         String requestBody = """
-        {
-          "governorateId": %d,
-          "nameAr": "Test Village",
-          "nameEn": "Test Village"
-        }
-        """.formatted(governorate.getId());
+                {
+                  "governorateId": %d,
+                  "nameAr": "Test Village",
+                  "nameEn": "Test Village"
+                }
+                """.formatted(governorate.getId());
 
         String response = mockMvc.perform(post("/api/v1/villages")
-                        .with(user("testuser"))
+                        .with(user("testuser").roles("ADMIN"))
                         .contentType("application/json")
                         .content(requestBody))
                 .andExpect(status().isCreated())
@@ -212,13 +218,14 @@ class VillageControllerIntegrationTest {
                 .getResponse()
                 .getContentAsString();
 
-        long villageId = new tools.jackson.databind.json.JsonMapper()                .readTree(response)
+        long villageId = new tools.jackson.databind.json.JsonMapper()
+                .readTree(response)
                 .get("id")
                 .asLong();
 
         // Delete the created village
         mockMvc.perform(delete("/api/v1/villages/" + villageId)
-                        .with(user("testuser")))
+                        .with(user("testuser").roles("ADMIN")))
                 .andExpect(status().isNoContent());
 
         // Verify the village no longer exists
@@ -230,14 +237,14 @@ class VillageControllerIntegrationTest {
     @Test
     void createVillageWithoutArabicNameReturnsBadRequest() throws Exception {
         mockMvc.perform(post("/api/v1/villages")
-                        .with(user("testuser"))
+                        .with(user("testuser").roles("ADMIN"))
                         .contentType("application/json")
                         .content("""
-                        {
-                          "governorateId": 1,
-                          "nameEn": "Test Village"
-                        }
-                        """))
+                                {
+                                  "governorateId": 1,
+                                  "nameEn": "Test Village"
+                                }
+                                """))
                 .andExpect(status().isBadRequest());
     }
 }

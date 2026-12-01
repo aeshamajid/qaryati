@@ -1,11 +1,14 @@
 
 package com.qaryati.nearbyplace;
 
+import com.qaryati.content.ContentAuditor;
 import com.qaryati.village.Village;
 import com.qaryati.village.VillageRepository;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -13,20 +16,26 @@ import java.util.List;
 @Service
 public class NearbyPlaceService {
 
+    static final String AUDIT_TYPE = "NEARBY_PLACE";
+
     private final NearbyPlaceRepository nearbyPlaceRepository;
     private final VillageRepository villageRepository;
-    private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+    private final JdbcTemplate jdbcTemplate;
+    private final ContentAuditor auditor;
 
     public NearbyPlaceService(
             NearbyPlaceRepository nearbyPlaceRepository,
             VillageRepository villageRepository,
-            org.springframework.jdbc.core.JdbcTemplate jdbcTemplate
+            JdbcTemplate jdbcTemplate,
+            ContentAuditor auditor
     ) {
         this.nearbyPlaceRepository = nearbyPlaceRepository;
         this.villageRepository = villageRepository;
         this.jdbcTemplate = jdbcTemplate;
+        this.auditor = auditor;
     }
 
+    @Transactional(readOnly = true)
     public List<NearbyPlaceResponse> getNearbyPlacesByVillageId(Long villageId) {
 
         if (!villageRepository.existsById(villageId)) {
@@ -41,7 +50,9 @@ public class NearbyPlaceService {
                 .toList();
     }
 
-    public NearbyPlaceResponse createNearbyPlace(@Valid NearbyPlaceRequest request) {
+    @Transactional
+    public NearbyPlaceResponse createNearbyPlace(
+            @Valid NearbyPlaceRequest request) {
 
         Village village = villageRepository.findById(request.villageId())
                 .orElseThrow(() -> new ResponseStatusException(
@@ -96,9 +107,14 @@ public class NearbyPlaceService {
         nearbyPlace.setSourceId(request.sourceId());
         nearbyPlace.setVerificationStatus("PENDING");
 
-        NearbyPlace saved = nearbyPlaceRepository.save(nearbyPlace);
+        NearbyPlace saved =
+                nearbyPlaceRepository.saveAndFlush(nearbyPlace);
 
-        return toResponse(saved);
+        NearbyPlaceResponse created = toResponse(saved);
+
+        auditor.created(AUDIT_TYPE, created.id(), created);
+
+        return created;
     }
 
     private NearbyPlaceResponse toResponse(NearbyPlace nearbyPlace) {

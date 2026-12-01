@@ -1,5 +1,6 @@
 package com.qaryati.economy;
 
+import com.qaryati.content.ContentAuditor;
 import com.qaryati.content.VillageGuard;
 import com.qaryati.source.Source;
 import com.qaryati.source.SourceRepository;
@@ -13,16 +14,21 @@ import java.util.List;
 @Service
 public class EconomicActivityService {
 
+    static final String AUDIT_TYPE = "ECONOMIC_ACTIVITY";
+
     private final EconomicActivityRepository repository;
     private final SourceRepository sourceRepository;
     private final VillageGuard villageGuard;
+    private final ContentAuditor auditor;
 
     public EconomicActivityService(EconomicActivityRepository repository,
                                    SourceRepository sourceRepository,
-                                   VillageGuard villageGuard) {
+                                   VillageGuard villageGuard,
+                                   ContentAuditor auditor) {
         this.repository = repository;
         this.sourceRepository = sourceRepository;
         this.villageGuard = villageGuard;
+        this.auditor = auditor;
     }
 
     /** Lists the village economic activities alphabetically, optionally filtered by type. */
@@ -48,7 +54,11 @@ public class EconomicActivityService {
         EconomicActivity activity = new EconomicActivity();
         activity.setVillageId(villageId);
         apply(activity, request, source);
-        return EconomicActivityResponse.from(repository.save(activity));
+
+        EconomicActivity saved = repository.save(activity);
+        EconomicActivityResponse created = EconomicActivityResponse.from(saved);
+        auditor.created(AUDIT_TYPE, saved.getId(), created);
+        return created;
     }
 
     @Transactional
@@ -56,14 +66,21 @@ public class EconomicActivityService {
         EconomicActivity activity = findActivity(villageId, id);
         Source source = findSource(request.sourceId());
 
+        EconomicActivityResponse before = EconomicActivityResponse.from(activity);
         apply(activity, request, source);
         activity.markPendingReview();
-        return EconomicActivityResponse.from(repository.save(activity));
+
+        EconomicActivityResponse after = EconomicActivityResponse.from(repository.save(activity));
+        auditor.updated(AUDIT_TYPE, id, before, after);
+        return after;
     }
 
     @Transactional
     public void delete(Long villageId, Long id) {
-        repository.delete(findActivity(villageId, id));
+        EconomicActivity activity = findActivity(villageId, id);
+        EconomicActivityResponse before = EconomicActivityResponse.from(activity);
+        repository.delete(activity);
+        auditor.deleted(AUDIT_TYPE, id, before);
     }
 
     private void apply(EconomicActivity activity, EconomicActivityRequest request, Source source) {

@@ -1,5 +1,6 @@
 package com.qaryati.history;
 
+import com.qaryati.content.ContentAuditor;
 import com.qaryati.content.VillageGuard;
 import com.qaryati.source.Source;
 import com.qaryati.source.SourceRepository;
@@ -14,16 +15,21 @@ import java.util.Optional;
 @Service
 public class VillageHistoryService {
 
+    static final String AUDIT_TYPE = "VILLAGE_HISTORY";
+
     private final VillageHistoryRepository repository;
     private final SourceRepository sourceRepository;
     private final VillageGuard villageGuard;
+    private final ContentAuditor auditor;
 
     public VillageHistoryService(VillageHistoryRepository repository,
                                  SourceRepository sourceRepository,
-                                 VillageGuard villageGuard) {
+                                 VillageGuard villageGuard,
+                                 ContentAuditor auditor) {
         this.repository = repository;
         this.sourceRepository = sourceRepository;
         this.villageGuard = villageGuard;
+        this.auditor = auditor;
     }
 
     /** Result of a PUT: the saved overview and whether it was newly created. */
@@ -46,6 +52,8 @@ public class VillageHistoryService {
         Source source = findSource(request.sourceId());
 
         Optional<VillageHistory> existing = repository.findByVillageId(villageId);
+        VillageHistoryResponse before = existing.map(VillageHistoryResponse::from).orElse(null);
+
         VillageHistory history = existing.orElseGet(() -> {
             VillageHistory created = new VillageHistory();
             created.setVillageId(villageId);
@@ -57,13 +65,23 @@ public class VillageHistoryService {
         history.markPendingReview();
 
         VillageHistory saved = saveOrConflict(history);
-        return new UpsertResult(VillageHistoryResponse.from(saved), existing.isEmpty());
+        VillageHistoryResponse after = VillageHistoryResponse.from(saved);
+
+        if (before == null) {
+            auditor.created(AUDIT_TYPE, saved.getId(), after);
+        } else {
+            auditor.updated(AUDIT_TYPE, saved.getId(), before, after);
+        }
+        return new UpsertResult(after, existing.isEmpty());
     }
 
     @Transactional
     public void delete(Long villageId) {
         villageGuard.requireExists(villageId);
-        repository.delete(findHistory(villageId));
+        VillageHistory history = findHistory(villageId);
+        VillageHistoryResponse before = VillageHistoryResponse.from(history);
+        repository.delete(history);
+        auditor.deleted(AUDIT_TYPE, history.getId(), before);
     }
 
     /**

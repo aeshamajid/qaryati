@@ -1,6 +1,7 @@
 
 package com.qaryati.village;
 
+import com.qaryati.content.ContentAuditor;
 import com.qaryati.governorate.Governorate;
 import com.qaryati.governorate.GovernorateRepository;
 import com.qaryati.source.SourceRepository;
@@ -20,17 +21,23 @@ import java.util.Set;
 @Service
 public class VillageService {
 
+    static final String AUDIT_TYPE = "VILLAGE";
+
     private final VillageRepository villageRepository;
     private final GovernorateRepository governorateRepository;
     private final SourceRepository sourceRepository;
+    private final ContentAuditor auditor;
 
     public VillageService(
             VillageRepository villageRepository,
             GovernorateRepository governorateRepository,
-            SourceRepository sourceRepository) {
+            SourceRepository sourceRepository,
+            ContentAuditor auditor) {
+
         this.villageRepository = villageRepository;
         this.governorateRepository = governorateRepository;
         this.sourceRepository = sourceRepository;
+        this.auditor = auditor;
     }
 
     // GET all villages
@@ -41,8 +48,6 @@ public class VillageService {
                 .map(this::toResponse)
                 .toList();
     }
-
-
 
     // Search, filter, sort and paginate villages
     @Transactional(readOnly = true)
@@ -108,8 +113,6 @@ public class VillageService {
                 .map(this::toResponse);
     }
 
-
-
     // GET village by ID
     @Transactional(readOnly = true)
     public VillageResponse getVillageById(Long id) {
@@ -145,7 +148,12 @@ public class VillageService {
         village.setVerificationStatus("PENDING");
 
         Village savedVillage = villageRepository.saveAndFlush(village);
-        return toResponse(savedVillage);
+
+        VillageResponse created = toResponse(savedVillage);
+
+        auditor.created(AUDIT_TYPE, created.id(), created);
+
+        return created;
     }
 
     // PUT - Update an existing village
@@ -172,13 +180,23 @@ public class VillageService {
 
         validateCoordinates(request);
 
+        // Capture the previous state before modifying the entity
+        VillageResponse before = toResponse(village);
+
         applyRequest(village, request, governorate);
+
+        // Modified information must be reviewed again
+        village.setVerificationStatus("PENDING");
         village.setUpdatedAt(LocalDateTime.now());
 
         Village savedVillage = villageRepository.saveAndFlush(village);
-        return toResponse(savedVillage);
-    }
 
+        VillageResponse after = toResponse(savedVillage);
+
+        auditor.updated(AUDIT_TYPE, id, before, after);
+
+        return after;
+    }
 
     // DELETE - Delete an existing village
     @Transactional
@@ -190,10 +208,14 @@ public class VillageService {
                         "Village not found"
                 ));
 
+        // Capture the state before deleting the entity
+        VillageResponse before = toResponse(village);
+
         villageRepository.delete(village);
         villageRepository.flush();
-    }
 
+        auditor.deleted(AUDIT_TYPE, id, before);
+    }
 
     // Check if a source exists
     private void validateSource(Long sourceId) {

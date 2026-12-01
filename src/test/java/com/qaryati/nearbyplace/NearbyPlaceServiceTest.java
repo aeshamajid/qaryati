@@ -1,11 +1,14 @@
 
 package com.qaryati.nearbyplace;
 
+import com.qaryati.content.ContentAuditor;
 import com.qaryati.village.Village;
 import com.qaryati.village.VillageRepository;
+
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
@@ -27,11 +30,15 @@ class NearbyPlaceServiceTest {
     private final JdbcTemplate jdbcTemplate =
             mock(JdbcTemplate.class);
 
+    private final ContentAuditor auditor =
+            mock(ContentAuditor.class);
+
     private final NearbyPlaceService service =
             new NearbyPlaceService(
                     nearbyRepository,
                     villageRepository,
-                    jdbcTemplate
+                    jdbcTemplate,
+                    auditor
             );
 
     private Village village(Long id) {
@@ -67,7 +74,8 @@ class NearbyPlaceServiceTest {
 
     @Test
     void shouldReturnNearbyPlacesForExistingVillage() {
-        when(villageRepository.existsById(1L)).thenReturn(true);
+        when(villageRepository.existsById(1L))
+                .thenReturn(true);
 
         Village existingVillage = village(1L);
 
@@ -87,11 +95,14 @@ class NearbyPlaceServiceTest {
         assertEquals(1, result.size());
         assertEquals("Nearby Place", result.get(0).placeName());
         assertEquals(1L, result.get(0).villageId());
+
+        verifyNoInteractions(auditor);
     }
 
     @Test
     void shouldReturnEmptyListWhenNoNearbyPlacesExist() {
-        when(villageRepository.existsById(1L)).thenReturn(true);
+        when(villageRepository.existsById(1L))
+                .thenReturn(true);
 
         when(nearbyRepository.findByVillageId(1L))
                 .thenReturn(List.of());
@@ -100,11 +111,14 @@ class NearbyPlaceServiceTest {
                 service.getNearbyPlacesByVillageId(1L);
 
         assertTrue(result.isEmpty());
+
+        verifyNoInteractions(auditor);
     }
 
     @Test
     void shouldReturn404ForMissingVillageOnGet() {
-        when(villageRepository.existsById(999L)).thenReturn(false);
+        when(villageRepository.existsById(999L))
+                .thenReturn(false);
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
@@ -113,7 +127,10 @@ class NearbyPlaceServiceTest {
 
         assertEquals(404, exception.getStatusCode().value());
 
-        verify(nearbyRepository, never()).findByVillageId(any());
+        verify(nearbyRepository, never())
+                .findByVillageId(any());
+
+        verifyNoInteractions(auditor);
     }
 
     @Test
@@ -135,7 +152,10 @@ class NearbyPlaceServiceTest {
 
         assertEquals(404, exception.getStatusCode().value());
 
-        verify(nearbyRepository, never()).save(any());
+        verify(nearbyRepository, never())
+                .saveAndFlush(any());
+
+        verifyNoInteractions(auditor);
     }
 
     @Test
@@ -159,7 +179,10 @@ class NearbyPlaceServiceTest {
 
         assertEquals(400, exception.getStatusCode().value());
 
-        verify(nearbyRepository, never()).save(any());
+        verify(nearbyRepository, never())
+                .saveAndFlush(any());
+
+        verifyNoInteractions(auditor);
     }
 
     @Test
@@ -186,7 +209,10 @@ class NearbyPlaceServiceTest {
 
         assertEquals(404, exception.getStatusCode().value());
 
-        verify(nearbyRepository, never()).save(any());
+        verify(nearbyRepository, never())
+                .saveAndFlush(any());
+
+        verifyNoInteractions(auditor);
     }
 
     @Test
@@ -216,7 +242,10 @@ class NearbyPlaceServiceTest {
 
         assertEquals(400, exception.getStatusCode().value());
 
-        verify(nearbyRepository, never()).save(any());
+        verify(nearbyRepository, never())
+                .saveAndFlush(any());
+
+        verifyNoInteractions(auditor);
     }
 
     @Test
@@ -242,7 +271,10 @@ class NearbyPlaceServiceTest {
 
         assertEquals(400, exception.getStatusCode().value());
 
-        verify(nearbyRepository, never()).save(any());
+        verify(nearbyRepository, never())
+                .saveAndFlush(any());
+
+        verifyNoInteractions(auditor);
     }
 
     @Test
@@ -254,8 +286,16 @@ class NearbyPlaceServiceTest {
 
         validSource(1L);
 
-        when(nearbyRepository.save(any(NearbyPlace.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(nearbyRepository.saveAndFlush(any(NearbyPlace.class)))
+                .thenAnswer(invocation -> {
+                    NearbyPlace place = invocation.getArgument(0);
+
+                    ReflectionTestUtils.setField(
+                            place, "id", 10L
+                    );
+
+                    return place;
+                });
 
         NearbyPlaceResponse response =
                 service.createNearbyPlace(
@@ -267,9 +307,12 @@ class NearbyPlaceServiceTest {
                         )
                 );
 
+        assertEquals(10L, response.id());
         assertEquals(1L, response.villageId());
+        assertNull(response.nearbyVillageId());
         assertEquals("Test Nearby Place", response.placeName());
         assertEquals("PENDING", response.verificationStatus());
+
         assertEquals(
                 new BigDecimal("2.50"),
                 response.distanceKm()
@@ -278,11 +321,18 @@ class NearbyPlaceServiceTest {
         ArgumentCaptor<NearbyPlace> captor =
                 ArgumentCaptor.forClass(NearbyPlace.class);
 
-        verify(nearbyRepository).save(captor.capture());
+        verify(nearbyRepository)
+                .saveAndFlush(captor.capture());
 
         assertEquals(
                 "PENDING",
                 captor.getValue().getVerificationStatus()
+        );
+
+        verify(auditor).created(
+                "NEARBY_PLACE",
+                10L,
+                response
         );
     }
 
@@ -299,8 +349,16 @@ class NearbyPlaceServiceTest {
 
         validSource(1L);
 
-        when(nearbyRepository.save(any(NearbyPlace.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(nearbyRepository.saveAndFlush(any(NearbyPlace.class)))
+                .thenAnswer(invocation -> {
+                    NearbyPlace place = invocation.getArgument(0);
+
+                    ReflectionTestUtils.setField(
+                            place, "id", 11L
+                    );
+
+                    return place;
+                });
 
         NearbyPlaceResponse response =
                 service.createNearbyPlace(
@@ -312,8 +370,43 @@ class NearbyPlaceServiceTest {
                         )
                 );
 
+        assertEquals(11L, response.id());
         assertEquals(1L, response.villageId());
         assertEquals(2L, response.nearbyVillageId());
+        assertEquals(1L, response.sourceId());
         assertEquals("PENDING", response.verificationStatus());
+
+        verify(auditor).created(
+                "NEARBY_PLACE",
+                11L,
+                response
+        );
+    }
+
+    @Test
+    void shouldNotRecordAuditWhenSavingFails() {
+        Village existingVillage = village(1L);
+
+        when(villageRepository.findById(1L))
+                .thenReturn(Optional.of(existingVillage));
+
+        validSource(1L);
+
+        when(nearbyRepository.saveAndFlush(any(NearbyPlace.class)))
+                .thenThrow(new IllegalStateException("Save failed"));
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> service.createNearbyPlace(
+                        request(
+                                1L,
+                                null,
+                                new BigDecimal("2.50"),
+                                1L
+                        )
+                )
+        );
+
+        verifyNoInteractions(auditor);
     }
 }

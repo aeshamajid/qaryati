@@ -1,4 +1,3 @@
-
 package com.qaryati.verification;
 
 import com.qaryati.audit.AuditLogService;
@@ -32,19 +31,18 @@ public class VerificationReviewService {
         this.auditLogService = auditLogService;
     }
 
+    /**
+     * Checks that the reviewed record exists and belongs to the given village.
+     * Table and column names come from ReviewRecordType constants, not from the request.
+     */
     private void validateTargetRecord(
             Long villageId,
             ReviewRecordType recordType,
             Long recordId) {
 
-        String sql = switch (recordType) {
-            case VILLAGE ->
-                    "SELECT id FROM villages WHERE id = ?";
-            case HISTORICAL_EVENT ->
-                    "SELECT village_id FROM historical_events WHERE id = ?";
-            case LANDMARK ->
-                    "SELECT village_id FROM landmarks WHERE id = ?";
-        };
+        String sql = "SELECT " + recordType.villageIdColumn()
+                + " FROM " + recordType.tableName()
+                + " WHERE id = ?";
 
         Long actualVillageId;
 
@@ -65,27 +63,24 @@ public class VerificationReviewService {
         }
     }
 
+    private String toVerificationStatus(ReviewDecision decision) {
+        return switch (decision) {
+            case APPROVED -> "VERIFIED";
+            case REJECTED -> "REJECTED";
+            case NEEDS_CHANGES -> "PENDING";
+        };
+    }
+
+    /** Applies the review decision to the reviewed record's verification status. */
     private void updateVerificationStatus(
             ReviewRecordType recordType,
             Long recordId,
             ReviewDecision decision) {
 
-        String status = switch (decision) {
-            case APPROVED -> "VERIFIED";
-            case REJECTED -> "REJECTED";
-            case NEEDS_CHANGES -> "PENDING";
-        };
+        String sql = "UPDATE " + recordType.tableName()
+                + " SET verification_status = ? WHERE id = ?";
 
-        String sql = switch (recordType) {
-            case VILLAGE ->
-                    "UPDATE villages SET verification_status = ? WHERE id = ?";
-            case HISTORICAL_EVENT ->
-                    "UPDATE historical_events SET verification_status = ? WHERE id = ?";
-            case LANDMARK ->
-                    "UPDATE landmarks SET verification_status = ? WHERE id = ?";
-        };
-
-        jdbcTemplate.update(sql, status, recordId);
+        jdbcTemplate.update(sql, toVerificationStatus(decision), recordId);
     }
 
     @Transactional
@@ -124,11 +119,7 @@ public class VerificationReviewService {
                 request.getDecision()
         );
 
-        String newStatus = switch (request.getDecision()) {
-            case APPROVED -> "VERIFIED";
-            case REJECTED -> "REJECTED";
-            case NEEDS_CHANGES -> "PENDING";
-        };
+        String newStatus = toVerificationStatus(request.getDecision());
 
         auditLogService.logAction(
                 request.getRecordType().name(),
