@@ -349,9 +349,9 @@ Measured with k6 on the local development environment (up to 5 virtual users, 2 
 | [Read](performance/read-test-results.md): governorates and sources, public | 922 | 0% | 6.72 ms | 14.68 ms | < 500 ms ✓ |
 | [Write](performance/write-test-results.md): create, update and delete content, Basic Auth | 1,459 | 0% | 121.20 ms | 165.17 ms | < 500 ms ✓ |
 | [Geocoding](performance/geocoding-test-results.md): five dataset villages and a same-name village, real Nominatim | 9 | 0% | about 1 s (cached: 0.01 s) | - | - |
+| [Village search](performance/village-search-test-results.md): list, search by name, sort and filter, public | 1,344 | 0% | 14.21 ms | 27.76 ms | < 500 ms ✓ |
 
-The rows above were measured before the optimization below.
-
+The Read, Write and Geocoding rows were measured before the optimization below. The Village search row was measured on 2026-12-01 on the final integrated code.
 ### Performance Optimization
 
 Profiling showed that BCrypt password verification, which Basic Auth runs on every request, took

@@ -1,0 +1,161 @@
+{
+    "metrics": {
+        "vus_max": {
+            "value": 5,
+            "min": 5,
+            "max": 5
+        },
+        "http_req_duration": {
+            "avg": 14.211399181547606,
+            "min": 3.5301,
+            "med": 12.35905,
+            "max": 75.8748,
+            "p(90)": 22.28061,
+            "p(95)": 27.76187499999998,
+            "thresholds": {
+                "p(95)<500": false
+            }
+        },
+        "checks": {
+            "passes": 2240,
+            "fails": 0,
+            "value": 1
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 1344,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "http_req_connecting": {
+            "avg": 0.013012574404761905,
+            "min": 0,
+            "med": 0,
+            "max": 1.6252,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "http_req_blocked": {
+            "min": 0,
+            "med": 0,
+            "max": 16.1959,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0.034916964285714294
+        },
+        "http_req_tls_handshaking": {
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0
+        },
+        "vus": {
+            "value": 1,
+            "min": 1,
+            "max": 5
+        },
+        "http_req_duration{expected_response:true}": {
+            "min": 3.5301,
+            "med": 12.35905,
+            "max": 75.8748,
+            "p(90)": 22.28061,
+            "p(95)": 27.76187499999998,
+            "avg": 14.211399181547606
+        },
+        "data_received": {
+            "count": 4072455,
+            "rate": 33841.61825660744
+        },
+        "http_reqs": {
+            "count": 1344,
+            "rate": 11.168480667528655
+        },
+        "iteration_duration": {
+            "med": 1038.95365,
+            "max": 1139.3702,
+            "p(90)": 1071.14581,
+            "p(95)": 1078.22094,
+            "avg": 1044.0963290178574,
+            "min": 1017.9502
+        },
+        "http_req_waiting": {
+            "med": 11.87205,
+            "max": 75.8748,
+            "p(90)": 21.893390000000004,
+            "p(95)": 27.099629999999998,
+            "avg": 13.7622216517857,
+            "min": 3.5301
+        },
+        "iterations": {
+            "count": 448,
+            "rate": 3.722826889176218
+        },
+        "data_sent": {
+            "count": 160269,
+            "rate": 1331.816389958445
+        },
+        "http_req_sending": {
+            "avg": 0.04329702380952381,
+            "min": 0,
+            "med": 0,
+            "max": 1.4508,
+            "p(90)": 0,
+            "p(95)": 0.5204549999999999
+        },
+        "http_req_receiving": {
+            "avg": 0.4058805059523814,
+            "min": 0,
+            "med": 0.4125,
+            "max": 2.2507,
+            "p(90)": 0.94057,
+            "p(95)": 1.003925
+        }
+    },
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+            "list: status 200": {
+                "path": "::list: status 200",
+                "id": "ae210d7a519f353e769d3b3d185c78c3",
+                "passes": 448,
+                "fails": 0,
+                "name": "list: status 200"
+            },
+            "list: has page info": {
+                "path": "::list: has page info",
+                "id": "db4eaad7fef6bbeaf39ac913e1aa4c61",
+                "passes": 448,
+                "fails": 0,
+                "name": "list: has page info"
+            },
+            "search: status 200": {
+                "name": "search: status 200",
+                "path": "::search: status 200",
+                "id": "cd68838b4cc6f7786becc08340f51f71",
+                "passes": 448,
+                "fails": 0
+            },
+            "search: content is a list": {
+                "passes": 448,
+                "fails": 0,
+                "name": "search: content is a list",
+                "path": "::search: content is a list",
+                "id": "a99e1dedaa4436975a5e5139d01d4172"
+            },
+            "filter: status 200": {
+                "name": "filter: status 200",
+                "path": "::filter: status 200",
+                "id": "6590388edc0631ed11fd8f011dcf5c88",
+                "passes": 448,
+                "fails": 0
+            }
+        }
+    }
+}
