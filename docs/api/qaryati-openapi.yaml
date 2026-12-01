@@ -81,6 +81,11 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
+    ServiceUnavailable:
+      description: The external geocoding service timed out, could not be reached or returned an error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
     NoContent:
       description: Deleted
 
@@ -560,7 +565,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
     post:
       tags: [Villages]
-      summary: Create a village (authenticated)
+      summary: Create a village (ADMIN, EDITOR)
       security: [{ basicAuth: [] }]
       requestBody:
         required: true
@@ -569,6 +574,7 @@ paths:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Village' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
   /api/v1/villages/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
@@ -581,7 +587,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
     put:
       tags: [Villages]
-      summary: Update a village (authenticated)
+      summary: Update a village (ADMIN, EDITOR)
       security: [{ basicAuth: [] }]
       requestBody:
         required: true
@@ -590,15 +596,21 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Village' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     delete:
       tags: [Villages]
-      summary: Delete a village (authenticated)
+      summary: Delete a village (ADMIN)
+      description: >-
+        A village that still has related data (names, nearby places, content, reviews or data
+        conflicts) cannot be deleted and returns 409.
       security: [{ basicAuth: [] }]
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /api/v1/village-names:
     post:
@@ -1323,7 +1335,10 @@ paths:
     get:
       tags: [Geocoding]
       summary: Coordinates of a Palestinian village from Nominatim (ADMIN, EDITOR)
-      description: Results are cached; requests to Nominatim are limited to one per second.
+      description: >-
+        Results are cached for 24 hours; requests to Nominatim are limited to one per second.
+        A result is returned only if it lies inside the boundary of the given governorate, so a
+        village with the same name in another governorate is never returned.
       security: [{ basicAuth: [] }]
       parameters:
         - { name: villageName, in: query, required: true, schema: { type: string, example: بيتا } }
@@ -1334,3 +1349,4 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }

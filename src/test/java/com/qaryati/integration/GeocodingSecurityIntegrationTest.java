@@ -9,6 +9,10 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.ResourceAccessException;
+
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.anyString;
@@ -79,5 +83,29 @@ class GeocodingSecurityIntegrationTest {
         mockMvc.perform(get(URL).param("villageName", "  ").param("governorateName", "نابلس"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    @WithMockUser(roles = "EDITOR")
+    void providerTimeoutReturnsServiceUnavailable() throws Exception {
+        when(geocodingService.geocode(anyString(), anyString()))
+                .thenThrow(new ResourceAccessException("Read timed out"));
+
+        mockMvc.perform(get(URL).param("villageName", "بيتا").param("governorateName", "نابلس"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.status").value(503))
+                .andExpect(jsonPath("$.message").value("Geocoding service is temporarily unavailable"));
+    }
+
+    @Test
+    @WithMockUser(roles = "EDITOR")
+    void providerRateLimitReturnsServiceUnavailable() throws Exception {
+        when(geocodingService.geocode(anyString(), anyString()))
+                .thenThrow(HttpClientErrorException.create(
+                        HttpStatus.TOO_MANY_REQUESTS, "Too Many Requests", null, null, null));
+
+        mockMvc.perform(get(URL).param("villageName", "بيتا").param("governorateName", "نابلس"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.status").value(503));
     }
 }

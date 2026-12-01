@@ -263,7 +263,7 @@ The main trade-off is that module boundaries are logical rather than enforced by
 | Spring Security | Spring Boot managed | Supports authentication, authorization, role-based access control, and password encoding. |
 | BCrypt | Spring Security | Provides adaptive password hashing instead of plaintext password storage. |
 | Bean Validation | Spring Boot managed | Supports declarative request validation and reduces repeated validation code. |
-| Spring Cache | Simple in-memory cache | Reduces repeated external geocoding requests without introducing additional infrastructure. |
+| Spring Cache + Caffeine | Bounded in-memory cache (1,000 entries, 24 h expiry) | Reduces repeated external geocoding requests without introducing additional infrastructure. |
 | Maven | Maven Wrapper | Provides reproducible dependency management, compilation, packaging, and test execution. |
 | Docker Compose | Application and database containers | Simplifies local deployment and provides a consistent execution environment. |
 | JUnit and Spring Boot Test | Spring Boot managed | Supports unit, repository, controller, security, and integration testing. |
