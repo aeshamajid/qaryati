@@ -1,4 +1,3 @@
-
 # Qaryati
 
 Palestinian Villages Knowledge Platform - Advanced Software Engineering, Fall 2026.
@@ -246,7 +245,7 @@ $env:QARYATI_TEST_DB_URL = "jdbc:postgresql://localhost:5433/qaryati_test_db"
 
 Adjust the port if your local database configuration uses a different port.
 
-The integrated test suite contains **265 tests** (unit, web-layer, security and integration tests).
+The integrated test suite contains **299 tests** (unit, web-layer, security and integration tests).
 
 Tests always run with an English locale (configured in `pom.xml`), so they also pass on machines whose default locale is Arabic.
 
@@ -265,8 +264,9 @@ The Docker setup was verified successfully:
 - Successful Docker rebuild and startup after the geocoding integration merge.
 - Successful Docker rebuild and startup after the core audit and verification improvements.
 - Successful external geocoding API request from inside Docker.
-- All 265 automated tests passed on the integrated develop branch.
+- All 299 automated tests passed on the integrated develop branch.
 - Zero test failures, errors, or skipped tests.
+- Final integration test on a fresh clone of `develop`: empty database, 17 migrations, initial administrator, real dataset seed, public and authenticated requests, `X-Request-ID`, and all 299 tests passed.
 
 ## API Overview
 
@@ -309,6 +309,7 @@ Audit operations participate in service-level transactions. Automated integratio
 | Document | Content |
 |---|---|
 | [Village content modules](docs/content-modules.md) | Data model, REST API, access rules, verification and testing of the seven content modules |
+| [Data quality](docs/data-quality.md) | Missing and conflicting data strategy, validation rules and the real dataset review |
 | [Security, verification, conflicts and audit](docs/security-and-verification.md) | Authentication, roles, user management, verification reviews, data conflicts, audit logs and error handling |
 | [OpenAPI specification](docs/api/qaryati-openapi.yaml) | Every endpoint with parameters, request bodies and responses (importable into Apidog) |
 | [Software architecture and engineering decisions](docs/architecture.md) | Architecture diagrams, module boundaries, technology stack, design alternatives and engineering trade-offs |
@@ -386,7 +387,7 @@ Never commit real credentials or the `.env` file.
 | Member | Area |
 |---|---|
 | Aesha | Project setup, database design, villages, village names, nearby places, Dockerization, architecture documentation, final ERD, pagination, core audit improvements, dataset processing, database seeding and coordinate integration |
-| Seba | Village content modules, content verification and audit, real village data and source collection |
+| Seba | Village content modules, content verification and audit, real village data and source collection, data quality review and final integration testing |
 | Shahd | Security, users, verification reviews, data conflicts, error handling |
 | Shereen | Geocoding integration, performance testing, API testing, ADRs, real village data and source collection |
 
@@ -421,4 +422,4 @@ The seed script uses transactions and duplicate-prevention conditions. Existing 
 
 ### Testing
 
-Following the geocoding changes, all 265 automated tests passed with zero failures, errors, or skipped tests. Geocoding was also manually tested for all five villages.
+After the final integration of all team branches, all 299 automated tests passed with zero failures, errors, or skipped tests. Geocoding was also manually tested for all five villages.
