@@ -247,4 +247,154 @@ class VillageControllerIntegrationTest {
                                 """))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void invalidStatusReturnsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/v1/villages")
+                        .param("status", "INVALID"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message")
+                        .value("Status must be PENDING, VERIFIED or REJECTED"));
+    }
+
+    @Test
+    void lowercaseStatusReturnsOk() throws Exception {
+        mockMvc.perform(get("/api/v1/villages")
+                        .param("status", "pending"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray());
+    }
+
+    @Test
+    void verifiedStatusReturnsOk() throws Exception {
+        mockMvc.perform(get("/api/v1/villages")
+                        .param("status", "VERIFIED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray());
+    }
+
+    @Test
+    void rejectedStatusReturnsOk() throws Exception {
+        mockMvc.perform(get("/api/v1/villages")
+                        .param("status", "REJECTED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray());
+    }
+
+    @Test
+    void blankStatusReturnsOk() throws Exception {
+        mockMvc.perform(get("/api/v1/villages")
+                        .param("status", " "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray());
+    }
+
+
+    @Test
+    @Transactional
+    void searchByHistoricalAndAlternativeNamesReturnsUniqueVillage()
+            throws Exception {
+
+        String unique = java.util.UUID.randomUUID().toString();
+
+        Governorate governorate = new Governorate();
+        governorate.setNameAr("Test Governorate " + unique);
+        governorate.setNameEn("Test Governorate " + unique);
+
+        governorate = governorateRepository.saveAndFlush(governorate);
+
+        String villageBody = """
+                {
+                  "governorateId": %d,
+                  "nameAr": "Test Village %s",
+                  "nameEn": "Current Village %s"
+                }
+                """.formatted(governorate.getId(), unique, unique);
+
+        String response = mockMvc.perform(post("/api/v1/villages")
+                        .with(user("testuser").roles("ADMIN"))
+                        .contentType("application/json")
+                        .content(villageBody))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        long villageId = new tools.jackson.databind.json.JsonMapper()
+                .readTree(response)
+                .get("id")
+                .asLong();
+
+        String historicalName = "Historical " + unique;
+        String alternativeName = "Alternative " + unique;
+
+        String historicalBody = """
+                {
+                  "villageId": %d,
+                  "name": "%s",
+                  "nameType": "HISTORICAL"
+                }
+                """.formatted(villageId, historicalName);
+
+        String alternativeBody = """
+                {
+                  "villageId": %d,
+                  "name": "%s",
+                  "nameType": "ALTERNATIVE"
+                }
+                """.formatted(villageId, alternativeName);
+
+        mockMvc.perform(post("/api/v1/village-names")
+                        .with(user("testuser").roles("ADMIN"))
+                        .contentType("application/json")
+                        .content(historicalBody))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/v1/village-names")
+                        .with(user("testuser").roles("ADMIN"))
+                        .contentType("application/json")
+                        .content(alternativeBody))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/v1/villages")
+                        .param("search", historicalName))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(villageId));
+
+        mockMvc.perform(get("/api/v1/villages")
+                        .param("search", alternativeName))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(villageId));
+
+        mockMvc.perform(get("/api/v1/villages")
+                        .param("search", historicalName.toUpperCase(
+                                java.util.Locale.ROOT)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(villageId));
+
+        mockMvc.perform(get("/api/v1/villages")
+                        .param("search", unique)
+                        .param("governorateId",
+                                governorate.getId().toString())
+                        .param("status", "PENDING")
+                        .param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(1))
+                .andExpect(jsonPath("$.page.totalPages").value(1))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(villageId));
+
+        mockMvc.perform(get("/api/v1/villages")
+                        .param("search", unique)
+                        .param("size", "1")
+                        .param("page", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(1))
+                .andExpect(jsonPath("$.content").isEmpty());
+    }
+
 }

@@ -17,6 +17,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import java.util.Set;
+import com.qaryati.content.VerificationStatus;
+import java.util.Locale;
 
 @Service
 public class VillageService {
@@ -66,6 +68,22 @@ public class VillageService {
                     HttpStatus.BAD_REQUEST,
                     "Page must be >= 0 and size must be between 1 and 100"
             );
+        }
+
+        // Validate and normalize verification status
+        if (status != null && !status.isBlank()) {
+            try {
+                status = VerificationStatus.valueOf(
+                        status.trim().toUpperCase(Locale.ROOT)
+                ).name();
+            } catch (IllegalArgumentException e) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Status must be PENDING, VERIFIED or REJECTED"
+                );
+            }
+        } else {
+            status = null;
         }
 
         // Only allow sorting by supported fields
