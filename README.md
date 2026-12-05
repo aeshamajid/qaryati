@@ -23,6 +23,7 @@ linked to documented sources. Supported record types go through a verification w
 - [Security Note](#security-note)
 - [Team](#team)
 - [Aesha - Detailed Individual Contributions](#aesha---detailed-individual-contributions)
+- - [Seba - Detailed Individual Contributions](#seba---detailed-individual-contributions)
 - [Real Village Dataset](#real-village-dataset)
 - [Final Integration Improvements](#final-integration-improvements---2026-12-05)
 
@@ -780,6 +781,186 @@ Additional binary-document evidence:
 These statistics describe selected historical commits and do not
 include the integration improvements completed on 2026-12-05.
 Insertion counts indicate change scope, not code quality or productivity.
+
+## Seba - Detailed Individual Contributions
+
+### 1. Village Content Modules
+
+Designed and implemented the seven village content modules end to end
+(entity, repository, service, controller, request and response DTOs):
+
+- Population Records: population history per village with year, count, record type and source.
+  Duplicate records are rejected by a database unique constraint, and concurrent duplicate
+  inserts are mapped to `409 Conflict`.
+- Village History: one historical overview per village, created or updated through a single upsert endpoint.
+- Historical Events: a timeline of events with optional years, including BCE years.
+- Landmarks: landmarks with a type filter and paired coordinate validation
+  (latitude and longitude must be given together).
+- Cultural Heritage: crafts, foods and agricultural practices with a type filter.
+- Economic Activities: crops, livestock, industry, trade and tourism with a type filter.
+- Public Facilities: schools, clinics, sports and community facilities with a type filter.
+
+Git evidence: 0c820dc, 60afe8a, 49280b8, 716e176, f0ea246, 4170c13, cb52e85, 3c5da3e, 20b34cb.
+
+### 2. Shared Content Foundation
+
+- Extracted the shared `VillageContent` base entity used by all seven content modules.
+- Introduced the `VerificationStatus` enum and the shared `markPendingReview()` rule.
+- Implemented `VillageGuard` to return `404` for content requests on a village that does not exist.
+- Added a database unique constraint for population records and `village_id` indexes
+  on the content tables.
+
+Git evidence: cbb3255, e7b1141, 5ac267b.
+
+### 3. Content Verification Workflow
+
+- Extended verification reviews to support the content record types
+  (population, history, events, landmarks, heritage, economy, facilities).
+- Ensured that any update to a content record returns it to `PENDING`,
+  so modified information is reviewed again.
+- Added integration tests showing that review decisions update the status of content records.
+
+Git evidence: 8a3353f, f1d2bb9.
+
+### 4. Role-Based Permissions for Content
+
+- Restricted create and update operations to `ADMIN` and `EDITOR`, and delete operations to `ADMIN`,
+  on all seven content modules.
+- Opened public read access to village content endpoints in the security configuration.
+- Added security integration tests for public reads and role-based writes.
+
+Git evidence: af80900, 76eb3b6, b98e352, cf5c9c5, 3536262, 37e1d17, ffa083a, bd9b9d4, 00b80a1.
+
+### 5. Content Audit Logging
+
+- Implemented the shared `ContentAuditor` component, which records create, update and delete
+  operations with JSON snapshots of the data before and after each change.
+- Integrated audit logging into all seven content services.
+- Added integration tests that verify audit entries, the acting user and the stored snapshots.
+- `ContentAuditor` was later reused for the core village audit logging.
+
+Git evidence: ca7a8be, 7bbf08e, 57e60e2, 1dab371, 6dea258, c7209ed, c5cbf46, cc8b43d, 9757727.
+
+### 6. Automated Testing
+
+- Unit tests for the business rules of every content service, with repositories and the auditor mocked.
+- PostgreSQL integration tests for the content modules and their database constraints.
+- Web-layer tests for request validation and HTTP status codes.
+- Made the test database URL configurable through `QARYATI_TEST_DB_URL`,
+  so the suite runs on machines with different database ports.
+- Added a local seed script for manually testing the content endpoints.
+
+Git evidence: 235d681, 20eef41, 9ba2bee, 5805ba7, 96f3fb6, 3a94d3c, 045e895, c1f5194, 7f2c828, 539e9e5, 67f42ee.
+
+### 7. Real Village Data Collection
+
+- Collected real data and source references for the dataset villages, including Sebastia, Burqa,
+  Asira ash-Shamaliya, Awarta and Jamma'in, together with Shereen.
+- Covered population records, history, historical events, landmarks, cultural heritage,
+  economic activities and public facilities.
+- Used historical and official sources (the 1922 and 1931 censuses, Village Statistics 1945,
+  the 1961 Jordanian census, PCBS censuses, the 1596 Ottoman tax register, the Survey of
+  Western Palestine, ARIJ village profiles) and Arabic sources (ARIJ Arabic guides,
+  An-Najah University research, the Institute for Palestine Studies).
+- Recorded conflicting values side by side with their sources instead of choosing one silently.
+- Delivered the data as a shared spreadsheet that was used to prepare the SQL seed script.
+
+### 8. Data Quality Review of the Real Dataset
+
+- Loaded the seed script on Docker and compared the record counts of every village
+  with the collected data across all seven content modules.
+- Verified the content APIs on real data: public reads, `401` without credentials,
+  creation as `ADMIN`, validation errors, audit entries and `PENDING` status.
+- Documented the missing and conflicting data strategy, the validation rules and the review results.
+- Reported follow-ups to the team: missing Awarta shrines in the seed, coordinate updates matched by
+  name only, an unnecessary session cookie (later fixed with stateless sessions) and empty request IDs
+  in audit logs (later fixed with request ID correlation).
+
+Git evidence: d811557 (`docs/data-quality.md`).
+
+### 9. Security and Operational Decisions
+
+- Checked the documentation against the project specification and found that CORS, token lifetime
+  and the reasoning behind rate limiting were not documented.
+- Documented each security and operational decision with its reason and the production alternative:
+  HTTP Basic and stateless sessions, token lifetime, CSRF, CORS, rate limiting, HTTPS,
+  configuration environments, secret management and request tracing.
+
+Git evidence: 030f32f (`docs/security-decisions.md`).
+
+### 10. Village Search Performance Test
+
+- Added the read-heavy k6 scenario required by the specification: village listing,
+  search by name with sorting, and filtering by verification status.
+- Result on the integrated code (5 virtual users, 2 minutes): 1,344 requests,
+  average 14.21 ms, p95 27.76 ms, 0% errors, all 2,240 checks passed.
+
+Git evidence: e716072.
+
+### 11. Final Integration Testing and Release
+
+- Ran the final integration test on a fresh clone of `develop` with an empty database:
+  Docker startup, 17 Flyway migrations, initial administrator creation, real dataset seed,
+  public and authenticated requests, `X-Request-ID`, and all 299 automated tests passing.
+- Updated the README with the final test count, the new documentation links and the integration results.
+- Opened and merged the release pull request from `develop` into `main` (#30).
+
+Git evidence: 47c4efa.
+
+### 12. Git Workflow and Team Integration
+
+- Worked on feature branches (`feature/saba-content`, `fix/seba-final-content-review`,
+  `docs/seba-final-readme`, `docs/seba-security-decisions`, `perf/seba-village-search-test`)
+  and merged through pull requests into `develop`.
+- Kept commits small and focused, one module or concern per commit, with conventional messages.
+- Reviewed and merged teammates' pull requests, including #1, #3, #5, #8, #9, #13, #14, #15, #16 and #17,
+  always with merge commits so every member's commits stay traceable.
+
+### 13. Selected Git Contribution Evidence
+
+| Commit | Files Changed | Insertions | Scope |
+|---|---:|---:|---|
+| 0c820dc | 7 | 324 | Population records API with validation |
+| cbb3255 | 3 | 101 | Shared VillageContent base entity, VerificationStatus and VillageGuard |
+| 49280b8 | 6 | 224 | Village historical overview API |
+| 716e176 | 6 | 270 | Historical events timeline API |
+| f0ea246 | 7 | 322 | Landmarks API with coordinate validation |
+| 4170c13 | 7 | 266 | Cultural heritage API |
+| cb52e85 | 7 | 266 | Economic activities API |
+| 3c5da3e | 7 | 269 | Public facilities API |
+| c1f5194 | 1 | 280 | PostgreSQL integration tests for content modules |
+| 7f2c828 | 1 | 293 | Web-layer validation and status code tests |
+| 8a3353f | 2 | 53 | Verification support for content record types |
+| f1d2bb9 | 1 | 184 | Content verification integration tests |
+| 00b80a1 | 1 | 161 | Content security integration tests |
+| ca7a8be | 1 | 42 | ContentAuditor |
+| 9757727 | 1 | 161 | Content audit integration tests |
+| bf97bf3 | 1 | 150 | Content modules documentation |
+| d811557 | 1 | 114 | Data quality strategy and real dataset review |
+| 030f32f | 2 | 104 | Security and operational decisions |
+| e716072 | 4 | 279 | k6 village search test and results |
+
+In total, 48 non-merge commits on `develop` (as of 2026-12-05), in addition to merge commits
+for reviewed pull requests. Insertion counts indicate change scope, not code quality or productivity.
+
+### 14. Note on Git Identities
+
+My commits appear under two Git identities because of a typo in my local Git email configuration.
+Both identities belong to me (GitHub account `SebaAbdAljawwad`):
+
+| Identity in the history | Email | Commits |
+|---|---|---|
+| Seba Abd-Aljawad | `12217424@stu.najah.edu` (missing the leading "s") | Commits made from my machine until 2026-11-30 |
+| SebaAbdAljawwad | `s12217424@stu.najah.edu` (my GitHub email) | Pull requests merged on GitHub, and all commits after the email was corrected on 2026-11-30 |
+
+Because the first email is not linked to my GitHub account, those commits show my name but not my
+GitHub profile, and the GitHub contributors graph counts fewer of them. The history was not rewritten,
+because rewriting shared commits would break every teammate's copy of the repository.
+All of my commits from both identities can be listed with:
+
+```bash
+git log origin/develop --author="12217424@stu.najah.edu" --oneline
+```
 
 ## Real Village Dataset
 
