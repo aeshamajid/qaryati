@@ -6,6 +6,26 @@ Qaryati is a Spring Boot REST API that documents Palestinian villages: their nam
 population, history, landmarks, cultural heritage, economy and facilities. Village and content records can be
 linked to documented sources. Supported record types go through a verification workflow.
 
+## Table of Contents
+
+- [Tech Stack](#tech-stack)
+- [Running with Docker](#running-with-docker)
+- [Running Locally](#running-locally)
+- [Load Sample Data](#load-sample-data-optional)
+- [Running the Tests](#running-the-tests)
+- [Docker Verification Results](#docker-verification-results)
+- [API Overview](#api-overview)
+- [Core Audit and Verification](#core-audit-and-verification)
+- [Documentation](#documentation)
+- [Architecture Decision Records](#architecture-decision-records)
+- [Geocoding Integration](#geocoding-integration)
+- [Performance Results](#performance-results)
+- [Security Note](#security-note)
+- [Team](#team)
+- [Aesha - Detailed Individual Contributions](#aesha---detailed-individual-contributions)
+- [Real Village Dataset](#real-village-dataset)
+- [Final Integration Improvements](#final-integration-improvements---2026-12-05)
+
 ## Tech Stack
 
 - Java 21, Spring Boot 4 (Web MVC, Data JPA, Security, Validation, Cache)
@@ -245,7 +265,7 @@ $env:QARYATI_TEST_DB_URL = "jdbc:postgresql://localhost:5433/qaryati_test_db"
 
 Adjust the port if your local database configuration uses a different port.
 
-The integrated test suite contains **299 tests** (unit, web-layer, security and integration tests).
+The integrated test suite contains **305 tests** (unit, web-layer, security and integration tests).
 
 Tests always run with an English locale (configured in `pom.xml`), so they also pass on machines whose default locale is Arabic.
 
@@ -351,7 +371,7 @@ Measured with k6 on the local development environment (up to 5 virtual users, 2 
 | [Geocoding](performance/geocoding-test-results.md): five dataset villages and a same-name village, real Nominatim | 9 | 0% | about 1 s (cached: 0.01 s) | - | - |
 | [Village search](performance/village-search-test-results.md): list, search by name, sort and filter, public | 1,344 | 0% | 14.21 ms | 27.76 ms | < 500 ms ✓ |
 
-The Read, Write and Geocoding rows were measured before the optimization below. The Village search row was measured on 2026-12-01 on the final integrated code.
+The Read, Write and Geocoding rows were measured before the optimization below. The original Village search benchmark was measured on 2026-12-01. Updated measurements from 2026-12-05 are available in the Final Integration Improvements section.
 ### Performance Optimization
 
 Profiling showed that BCrypt password verification, which Basic Auth runs on every request, took
@@ -387,10 +407,379 @@ Never commit real credentials or the `.env` file.
 
 | Member | Area |
 |---|---|
-| Aesha | Project setup, database design, villages, village names, nearby places, Dockerization, architecture documentation, final ERD, pagination, core audit improvements, dataset processing, database seeding and coordinate integration |
+| Aesha | Project foundation, database design and migrations, core reference-data APIs, village management, historical names, nearby places, search and pagination, automated testing, Dockerization, architecture and ERDs, core audit and verification, real dataset integration, final integration and performance retesting. [Full individual contributions and Git evidence](#aesha---detailed-individual-contributions) |
 | Seba | Village content modules, content verification and audit, real village data and source collection, data quality review and final integration testing |
 | Shahd | Security, users, verification reviews, data conflicts, error handling |
 | Shereen | Geocoding integration, performance testing, API testing, ADRs, real village data and source collection |
+
+## Aesha - Detailed Individual Contributions
+
+### 1. Project Initialization and Configuration
+
+- Created and initialized the GitHub repository.
+- Established the initial Spring Boot backend project.
+- Configured Java, Maven, Maven Wrapper and project dependencies.
+- Configured application.properties and database connectivity.
+- Configured .gitignore and .gitattributes.
+- Established the initial Spring Security configuration.
+- Configured the initial PostgreSQL Docker Compose environment.
+- Created the initial application startup test.
+- Integrated the existing local backend with the GitHub repository.
+- Established the initial project structure for subsequent team development.
+
+Git evidence: 4abe4be, 10ae24b, 8749607.
+
+### 2. Database Design and Implementation
+
+- Designed the initial relational database schema.
+- Defined database relationships, primary keys and foreign keys.
+- Established the initial database structure for all project modules.
+- Configured Flyway database migration management.
+- Implemented all 16 initial database migrations, V1 through V16.
+- Prepared the initial database ERD.
+- Prepared and corrected the final database ERD to reflect the integrated schema.
+
+The initial migrations established the following tables:
+
+| Migration | Table |
+|---|---|
+| V1 | governorates |
+| V2 | sources |
+| V3 | villages |
+| V4 | village_names |
+| V5 | population_records |
+| V6 | historical_events |
+| V7 | landmarks |
+| V8 | economic_activities |
+| V9 | facilities |
+| V10 | cultural_heritage |
+| V11 | nearby_places |
+| V12 | users |
+| V13 | village_history |
+| V14 | verification_reviews |
+| V15 | audit_logs |
+| V16 | data_conflicts |
+
+The initial database foundation supported the subsequent implementation
+of the individual business modules by all team members.
+
+Git evidence: 10ae24b, e87609c, fec4bf1, 02038c8.
+
+### 3. Governorates Management Module
+
+- Implemented Governorate entity.
+- Implemented GovernorateRepository.
+- Implemented GovernorateService.
+- Implemented GovernorateController.
+- Implemented GovernorateResponse DTO.
+- Implemented governorate reference-data retrieval APIs.
+- Integrated governorates with the relational database.
+
+Git evidence: 10ae24b.
+
+### 4. Sources Management Module
+
+- Implemented Source entity.
+- Implemented SourceRepository.
+- Implemented SourceService.
+- Implemented SourceController.
+- Implemented SourceResponse DTO.
+- Implemented source reference-data retrieval APIs.
+- Established the source-reference foundation for documented village data.
+
+Git evidence: 10ae24b.
+
+### 5. Village Management Module
+
+- Implemented Village entity and database mapping.
+- Implemented VillageRepository.
+- Implemented VillageService.
+- Implemented VillageController.
+- Implemented VillageRequest and VillageResponse DTOs.
+- Implemented village creation.
+- Implemented village listing and retrieval by ID.
+- Implemented village updates.
+- Implemented village deletion.
+- Implemented request and business-rule validation.
+- Validated required Arabic village names.
+- Integrated village records with governorates and sources.
+- Implemented paired-coordinate validation.
+- Handled missing villages and invalid references.
+- Implemented service-level transaction boundaries.
+
+Git evidence: 3032b2e, 1b632f2, 06cd61a, 625b083, 6d6dcc0.
+
+### 6. Historical and Alternative Village Names Module
+
+- Implemented VillageName entity and database mapping.
+- Implemented VillageNameRepository.
+- Implemented VillageNameService.
+- Implemented VillageNameController.
+- Implemented request and response DTOs.
+- Implemented historical and alternative name creation.
+- Implemented retrieval of names associated with a village.
+- Integrated name records with village and source references.
+- Implemented request and business-rule validation.
+- Implemented unit and integration tests.
+
+Git evidence: 1b632f2, e450170, 2dfa047.
+
+### 7. Nearby Places Module
+
+- Implemented NearbyPlace entity and database mapping.
+- Implemented NearbyPlaceRepository.
+- Implemented NearbyPlaceService.
+- Implemented NearbyPlaceController.
+- Implemented request and response DTOs.
+- Implemented nearby-place creation and retrieval.
+- Integrated nearby places with their associated villages.
+- Implemented request and business-rule validation.
+- Implemented unit and integration tests.
+
+Git evidence: 1b632f2, ce37097, bd6ee80.
+
+### 8. Search, Filtering, Sorting and Pagination
+
+- Implemented village search by Arabic and English names.
+- Implemented case-insensitive partial name matching.
+- Implemented filtering by governorate.
+- Implemented filtering by verification status.
+- Implemented dynamic queries using JPA Specifications.
+- Extended VillageRepository with specification-based queries.
+- Implemented configurable sorting.
+- Implemented ascending and descending sort directions.
+- Implemented pagination and page metadata.
+- Implemented pagination parameter validation.
+- Enforced a maximum page size of 100.
+- Stabilized pagination JSON serialization.
+- Resolved the PageImpl serialization issue.
+- Unified the village pagination response structure.
+- Updated the corresponding OpenAPI response documentation.
+- Implemented search, filtering and pagination tests.
+
+Git evidence: 17ecadd, 9108766, bd9d8f6.
+
+### 9. Automated Testing and Test Environment
+
+- Implemented the initial application startup test.
+- Implemented VillageService unit tests.
+- Implemented village CRUD and validation tests.
+- Implemented village search and filtering tests.
+- Implemented VillageNameService unit tests.
+- Implemented NearbyPlaceService unit tests.
+- Implemented PostgreSQL-backed village integration tests.
+- Expanded VillageControllerIntegrationTest.
+- Implemented VillageNameControllerIntegrationTest.
+- Implemented NearbyPlaceControllerIntegrationTest.
+- Implemented village deletion integration tests.
+- Implemented required Arabic name validation tests.
+- Updated pagination serialization assertions.
+- Implemented CoreAuditIntegrationTest.
+- Updated existing service tests to verify audit behavior.
+- Configured application-test.properties.
+- Established a separate PostgreSQL test environment.
+- Updated Maven test configuration.
+- Documented the project testing strategy.
+- Executed integrated regression testing.
+
+Git evidence: 10ae24b, 17ecadd, 625b083, e450170, ce37097,
+9644de8, bd9d8f6, 2dfa047, bd6ee80, 0ba0c67, 6d6dcc0,
+9108766, bb0802d, e6a0596.
+
+### 10. Dockerization and Environment Configuration
+
+- Established the initial Docker Compose database configuration.
+- Created the backend Dockerfile.
+- Created .dockerignore.
+- Created .env.example.
+- Configured environment-based application and database settings.
+- Extended Docker Compose to run the backend and PostgreSQL.
+- Configured communication between application and database containers.
+- Configured persistent database storage.
+- Documented Docker prerequisites and startup instructions.
+- Documented environment configuration.
+- Documented local development and testing instructions.
+- Verified Docker rebuilds and application startup.
+
+Git evidence: 10ae24b, 103e379, e6a0596.
+
+### 11. Core Audit Logging and Verification Improvements
+
+- Integrated the shared ContentAuditor into the core services.
+- Added audit logging for village creation.
+- Added audit logging for village updates.
+- Added audit logging for village deletion.
+- Added audit logging for village-name creation.
+- Added audit logging for nearby-place creation.
+- Recorded previous and updated village data snapshots.
+- Preserved actor identification and operation timestamps.
+- Integrated audit operations with service-level transactions.
+- Reset village verification status to PENDING after updates.
+- Updated VillageServiceTest.
+- Updated VillageNameServiceTest.
+- Updated NearbyPlaceServiceTest.
+- Created CoreAuditIntegrationTest.
+- Verified audit behavior through PostgreSQL integration tests.
+- Updated audit coverage and verification documentation.
+
+Git evidence: bb0802d, 0359408.
+
+### 12. Software Architecture and Technical Documentation
+
+- Prepared the software architecture document.
+- Documented architectural diagrams and module boundaries.
+- Documented technology choices and engineering trade-offs.
+- Documented architectural alternatives.
+- Documented database design and relationships.
+- Documented service responsibilities and architectural layers.
+- Prepared the initial database ERD.
+- Prepared the final database ERD.
+- Corrected the final database ERD.
+- Documented testing strategy and environment configuration.
+- Updated core audit and verification documentation.
+- Updated README setup and execution instructions.
+- Documented integrated test results.
+- Updated API documentation for pagination and search behavior.
+
+Git evidence: e87609c, fec4bf1, 0359408, e6a0596,
+02038c8, 103e379, 9108766.
+
+### 13. Real Dataset Processing and Integration
+
+- Consolidated the village data collected by Seba and Shereen.
+- Structured and processed the collected data for database integration.
+- Organized village information and source references.
+- Prepared scripts/seed-real-data.sql.
+- Integrated the real dataset for five Palestinian villages.
+- Integrated village identity and historical name information.
+- Integrated population and historical records.
+- Integrated landmarks, cultural heritage and economic information.
+- Integrated public facilities and nearby places.
+- Linked imported records with documented sources.
+- Extracted village coordinates using Nominatim.
+- Integrated coordinates into the database.
+- Improved the initial Nominatim result filtering.
+- Documented coordinate provenance and geocoding limitations.
+- Documented dataset loading instructions.
+- Cleaned experimental data from the local development database.
+- Preserved pending verification status for imported candidate records.
+
+Git evidence: e270793, 38b0014.
+
+Local database cleanup was an operational development task rather
+than a separately committed source-code change.
+
+### 14. Git Workflow and Team Integration
+
+- Initialized the repository and integrated the local backend.
+- Worked through dedicated feature, fix and documentation branches.
+- Submitted pull requests for implemented features and documentation.
+- Integrated team changes into the development workflow.
+- Updated local branches from the remote repository.
+- Handled branch integration and merge conflicts.
+- Reviewed the integrated application.
+- Compared main with origin/develop during the final integration review.
+
+Selected pull requests: #1, #15, #16, #18, #19, #20, #21, #22, #23.
+
+### 15. Final Integration and Regression Improvements
+
+Date: 2026-12-05.
+
+- Pulled the latest integrated main branch.
+- Verified that main contained all origin/develop commits at the time.
+- Inspected the PostgreSQL database schema.
+- Verified 17 Flyway migrations and schema version V30.
+- Verified 16 application tables.
+- Inspected 31 foreign key constraints and 36 database indexes.
+- Verified the availability of five villages and 54 sources.
+- Reviewed the real dataset and coordinate seed logic.
+- Executed the initial integrated suite of 299 tests.
+- Identified missing validation for unsupported verification statuses.
+- Implemented verification status validation and normalization.
+- Returned HTTP 400 for invalid verification status values.
+- Supported case-insensitive verification status filtering.
+- Treated blank status values as omitted filters.
+- Extended search to historical and alternative village names.
+- Implemented a correlated EXISTS subquery.
+- Prevented duplicate village search results.
+- Preserved filtering, sorting and pagination behavior.
+- Updated existing search unit tests.
+- Added six regression tests.
+- Executed the final suite of 305 passing tests.
+- Rebuilt and verified the Docker application.
+- Preserved the existing database and real dataset.
+- Verified public API behavior using real village data.
+- Verified unified error responses and X-Request-ID headers.
+- Updated OpenAPI search and status parameter documentation.
+- Repeated the original k6 village search benchmark.
+- Implemented a separate historical-name performance test.
+- Verified historical-name search correctness under load.
+- Preserved the original benchmark results.
+- Exported the new benchmark results as JSON evidence.
+- Prepared the final search integration performance report.
+- Updated README and individual contribution documentation.
+
+Final automated regression results:
+
+| Metric | Result |
+|---|---:|
+| Tests executed | 305 |
+| Tests passed | 305 |
+| Failures | 0 |
+| Errors | 0 |
+| Skipped | 0 |
+| Execution time | 41.252 seconds |
+
+Final search performance results:
+
+| Scenario | Requests | Avg | p95 | Errors |
+|---|---:|---:|---:|---:|
+| Village search retest | 1365 | 9.87 ms | 17.71 ms | 0% |
+| Historical name search | 462 | 11.07 ms | 15.03 ms | 0% |
+
+The historical search scenario passed all 1848 correctness checks.
+The general search retest passed all 2275 checks.
+
+All configured performance thresholds passed.
+
+Evidence:
+[Final Search Integration Results](performance/final-search-integration-results.md).
+
+### 16. Selected Git Contribution Evidence
+
+| Commit | Files Changed | Insertions | Scope |
+|---|---:|---:|---|
+| 10ae24b | 37 | 1465 | Backend setup, initial database migrations and core APIs |
+| 3032b2e | 5 | 301 | Village read APIs |
+| 1b632f2 | 16 | 781 | Village names, nearby places and village management |
+| 17ecadd | 5 | 438 | Search, filtering, pagination and tests |
+| 625b083 | 1 | 326 | Village CRUD and validation tests |
+| e450170 | 1 | 167 | Village name unit tests |
+| ce37097 | 1 | 319 | Nearby place unit tests |
+| 9644de8 | 3 | 47 | PostgreSQL integration testing |
+| bd9d8f6 | 1 | 136 | Extended village integration tests |
+| 2dfa047 | 2 | 241 | Village name integration tests |
+| bd6ee80 | 1 | 342 | Nearby place integration tests |
+| 06cd61a | 2 | 25 | Village deletion |
+| 0ba0c67 | 1 | 64 | Village deletion tests |
+| 6d6dcc0 | 1 | 15 | Required Arabic name validation |
+| 103e379 | 5 | 240 | Dockerization and setup documentation |
+| 9108766 | 3 | 21 | Pagination serialization fix |
+| fec4bf1 | 4 | 481 | Architecture documentation and final ERD |
+| bb0802d | 7 | 872 | Core audit, verification and tests |
+| 0359408 | 3 | 35 | Architecture, audit and testing documentation |
+| e270793 | 2 | 635 | Real dataset and coordinate integration |
+| 38b0014 | 1 | 7 | Nominatim filtering improvements |
+| e6a0596 | 1 | 24 | Testing strategy and environment documentation |
+
+Additional binary-document evidence:
+- e87609c: initial database ERD.
+- 02038c8: corrected final database ERD.
+
+These statistics describe selected historical commits and do not
+include the integration improvements completed on 2026-12-05.
+Insertion counts indicate change scope, not code quality or productivity.
 
 ## Real Village Dataset
 
@@ -423,4 +812,145 @@ The seed script uses transactions and duplicate-prevention conditions. Existing 
 
 ### Testing
 
-After the final integration of all team branches, all 299 automated tests passed with zero failures, errors, or skipped tests. Geocoding was also manually tested for all five villages.
+Before the integration improvements on 2026-12-05, all 299 automated tests passed with zero failures, errors, or skipped tests. Geocoding was also manually tested for all five villages.
+
+### Final Village Search Integration Retest
+
+On 2026-12-05, village search was extended to support historical and
+alternative names, and verification status validation was improved.
+
+The final integrated suite passed all 305 automated tests.
+
+See [Final Integration Improvements](#final-integration-improvements---2026-12-05)
+for regression testing, Docker verification, database inspection,
+live API validation and performance results.
+
+## Final Integration Improvements - 2026-12-05
+
+### Git and Integration Review
+
+- Pulled the latest integrated main branch.
+- Confirmed that main contained all origin/develop commits.
+- Created the fix/aesha-final-integration branch.
+- Preserved previous team contributions and documentation.
+
+### Village Search Improvements
+
+- Added verification status validation and normalization.
+- Invalid status values now return HTTP 400.
+- Supported statuses: PENDING, VERIFIED and REJECTED.
+- Status filtering is case-insensitive.
+- Blank status values are treated as omitted filters.
+- Added historical and alternative village name search.
+- Implemented a correlated EXISTS subquery.
+- Prevented duplicate village results.
+- Preserved filtering, sorting and pagination.
+- Updated OpenAPI search documentation.
+- No database schema or ERD changes were required.
+
+### Automated Regression Testing
+
+- Initial integrated test suite: 299 passing tests.
+- Added six regression tests.
+- Updated existing search unit tests.
+- Final test suite: 305 passing tests.
+- Failures: 0.
+- Errors: 0.
+- Skipped: 0.
+- Execution time: 41.252 seconds.
+- Build result: SUCCESS.
+
+### Live API Verification
+
+- Arabic and English name search.
+- Partial and case-insensitive search.
+- Governorate and verification status filtering.
+- Ascending and descending sorting.
+- Pagination and combined filters.
+- Empty search results.
+- Historical name search using real village data.
+- Invalid parameters returning HTTP 400.
+- Nonexistent villages returning HTTP 404.
+- Unified JSON error responses.
+- X-Request-ID response headers.
+
+All tested scenarios passed after the final fixes.
+
+### Final Docker and Database Verification
+
+| Metric | Result |
+|---|---|
+| Docker rebuild | Successful |
+| Application startup | 7.907 seconds |
+| PostgreSQL | Healthy |
+| Flyway migrations | 17 validated |
+| Schema version | V30 |
+| Application tables | 16 |
+| Flyway metadata tables | 1 |
+| Foreign key constraints | 31 |
+| Database indexes | 36 including Flyway |
+| JPA repositories | 16 |
+| Existing dataset | Preserved |
+
+### Real Dataset Verification
+
+| Data category | Records |
+|---|---:|
+| Governorates | 1 |
+| Villages | 5 |
+| Village names | 2 |
+| Nearby places | 28 |
+| Population records | 28 |
+| Village history | 5 |
+| Historical events | 50 |
+| Landmarks | 33 |
+| Cultural heritage | 11 |
+| Economic activities | 21 |
+| Public facilities | 33 |
+| Sources | 54 |
+
+All five villages were accessible through the REST API.
+
+The coordinate seed logic was reviewed. It matches villages by name
+and governorate and preserves existing coordinates.
+
+The existing database volume was preserved during the Docker rebuild.
+Dataset availability does not establish independent data accuracy.
+
+### Final Search Performance Evidence
+
+Both retests used k6 v2.4.0 through Docker, up to five virtual users,
+two minutes of load and the existing five-village dataset.
+
+| Metric | Original | Retest | Historical |
+|---|---:|---:|---:|
+| Requests | 1344 | 1365 | 462 |
+| Average (ms) | 14.21 | 9.87 | 11.07 |
+| Median (ms) | 12.35 | 8.64 | 11.61 |
+| p95 (ms) | 27.76 | 17.71 | 15.03 |
+| Maximum (ms) | 75.87 | 34.85 | 28.13 |
+| Throughput (req/s) | 11.17 | 11.29 | 3.84 |
+| Error rate | 0% | 0% | 0% |
+| Successful checks | 100% | 100% | 100% |
+
+- Search retest: 2275 successful checks.
+- Historical search: 1848 successful checks.
+- Correct village identity verified.
+- No duplicate results observed.
+- All configured performance thresholds passed.
+
+Evidence:
+
+- [Original results](performance/results/village-search.json)
+- [Search retest](performance/results/village-search-after-integration.json)
+- [Historical search results](performance/results/village-historical-search.json)
+- [Historical search script](performance/village-historical-search-test.js)
+- [Complete integration report](performance/final-search-integration-results.md)
+
+The observed latency reduction cannot be attributed solely to the
+search changes because benchmark environments may differ.
+
+Historical search sends one request per iteration, while the original
+scenario sends three. Their throughput is not directly comparable.
+
+Larger datasets and higher concurrency are required to assess scalability.

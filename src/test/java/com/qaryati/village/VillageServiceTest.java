@@ -1,4 +1,3 @@
-
 package com.qaryati.village;
 
 import com.qaryati.content.ContentAuditor;
@@ -11,6 +10,8 @@ import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
+import com.qaryati.villagename.VillageName;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -191,29 +192,56 @@ class VillageServiceTest {
         Root<Village> root = mock(Root.class);
         CriteriaQuery<?> query = mock(CriteriaQuery.class);
         CriteriaBuilder cb = mock(CriteriaBuilder.class);
+        Subquery<Long> subquery = mock(Subquery.class);
+        Root<VillageName> nameRoot = mock(Root.class);
 
         Path<String> nameAr = mock(Path.class);
         Path<String> nameEn = mock(Path.class);
+        Path<String> alternativeName = mock(Path.class);
+        Path<Long> nameId = mock(Path.class);
+        Path<Object> outerId = mock(Path.class);
+        Path<Object> innerId = mock(Path.class);
+        Path<Object> villagePath = mock(Path.class);
+
+        Predicate arabicMatch = mock(Predicate.class);
+        Predicate englishMatch = mock(Predicate.class);
+        Predicate aliasMatch = mock(Predicate.class);
+        Predicate sameVillage = mock(Predicate.class);
+        Predicate exists = mock(Predicate.class);
+        Predicate combined = mock(Predicate.class);
 
         when(root.<String>get("nameAr")).thenReturn(nameAr);
         when(root.<String>get("nameEn")).thenReturn(nameEn);
+        when(root.<Object>get("id")).thenReturn(outerId);
+        when(query.subquery(Long.class)).thenReturn(subquery);
+        when(subquery.from(VillageName.class)).thenReturn(nameRoot);
+        when(nameRoot.<Long>get("id")).thenReturn(nameId);
+        when(nameRoot.<String>get("name")).thenReturn(alternativeName);
+        when(nameRoot.<Object>get("village")).thenReturn(villagePath);
+        when(villagePath.<Object>get("id")).thenReturn(innerId);
+        when(subquery.select(nameId)).thenReturn(subquery);
 
         when(cb.lower(nameAr)).thenReturn(nameAr);
         when(cb.lower(nameEn)).thenReturn(nameEn);
+        when(cb.lower(alternativeName)).thenReturn(alternativeName);
 
-        Predicate predicate = mock(Predicate.class);
+        String pattern = "%عصيرة%";
+        when(cb.equal(innerId, outerId)).thenReturn(sameVillage);
+        when(cb.like(nameAr, pattern)).thenReturn(arabicMatch);
+        when(cb.like(nameEn, pattern)).thenReturn(englishMatch);
+        when(cb.like(alternativeName, pattern)).thenReturn(aliasMatch);
+        when(cb.exists(subquery)).thenReturn(exists);
+        when(cb.or(arabicMatch, englishMatch, exists)).thenReturn(combined);
 
-        when(cb.like(any(), any(String.class)))
-                .thenReturn(predicate);
-
-        when(cb.or(any(Predicate.class), any(Predicate.class)))
-                .thenReturn(predicate);
-
-        VillageSpecification.hasName("عصيرة")
+        Predicate result = VillageSpecification.hasName("عصيرة")
                 .toPredicate(root, query, cb);
 
-        verify(cb).like(nameAr, "%عصيرة%");
-        verify(cb).like(nameEn, "%عصيرة%");
+        verify(cb).like(nameAr, pattern);
+        verify(cb).like(nameEn, pattern);
+        verify(cb).like(alternativeName, pattern);
+        verify(subquery).where(sameVillage, aliasMatch);
+        verify(cb).exists(subquery);
+        assertSame(combined, result);
     }
 
     @Test
