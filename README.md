@@ -25,6 +25,7 @@ linked to documented sources. Supported record types go through a verification w
 - [Aesha - Detailed Individual Contributions](#aesha---detailed-individual-contributions)
 - [Seba - Detailed Individual Contributions](#seba---detailed-individual-contributions)
 - [Shereen - Detailed Individual Contributions](#shereen---detailed-individual-contributions)
+- [Shahd - Detailed Individual Contributions](#shahd---detailed-individual-contributions)
 - [Real Village Dataset](#real-village-dataset)
 - [Final Integration Improvements](#final-integration-improvements---2026-12-05)
 
@@ -286,9 +287,9 @@ The Docker setup was verified successfully:
 - Successful Docker rebuild and startup after the geocoding integration merge.
 - Successful Docker rebuild and startup after the core audit and verification improvements.
 - Successful external geocoding API request from inside Docker.
-- All 299 automated tests passed on the integrated develop branch.
+- All 299 automated tests passed on the integrated develop branch before the final integration improvements.
 - Zero test failures, errors, or skipped tests.
-- Final integration test on a fresh clone of `develop`: empty database, 17 migrations, initial administrator, real dataset seed, public and authenticated requests, `X-Request-ID`, and all 299 tests passed.
+- Before the final integration improvements, a fresh-clone test on develop verified an empty database, 17 migrations, initial administrator, real dataset seed, public and authenticated requests, X-Request-ID, and all 299 tests.
 
 ## API Overview
 
@@ -411,9 +412,8 @@ Never commit real credentials or the `.env` file.
 |---|---|
 | Aesha | Project foundation, database design and migrations, core reference-data APIs, village management, historical names, nearby places, search and pagination, automated testing, Dockerization, architecture and ERDs, core audit and verification, real dataset integration, final integration and performance retesting. [Full individual contributions and Git evidence](#aesha---detailed-individual-contributions) |
 | Seba | Village content modules, content verification and audit, real village data and source collection, data quality review and final integration testing |
-| Shahd | Security, users, verification reviews, data conflicts, error handling |
+| Shahd | Security, authentication, user management, verification reviews, data conflicts, audit logging, request ID correlation and error handling. [Full individual contributions and Git evidence](#shahd---detailed-individual-contributions) |
 | Shereen | Geocoding integration and governorate matching, performance testing, bottleneck analysis and authentication optimization, OpenAPI specification and API testing with Apidog, ADRs, real village data and source collection. [Full individual contributions and Git evidence](#shereen---detailed-individual-contributions) |
-
 ## Aesha - Detailed Individual Contributions
 
 ### 1. Project Initialization and Configuration
@@ -1164,6 +1164,174 @@ later removed from the repository (07594ed), so they are not counted here.
 In total, 16 non-merge commits on `develop` (as of 2026-12-05), in addition to merge commits for
 integrating `develop` into the feature branches. Insertion counts indicate change scope, not code
 quality or productivity.
+
+## Shahd - Detailed Individual Contributions
+
+**Role:** Authentication, Verification, Audit, and Security
+
+I was responsible for implementing the security and verification-related features in the Qaryati project. My work included authentication, user management, role-based access control, verification reviews, data conflict management, audit logging, standardized error responses, request ID tracking, testing, and documentation.
+
+### 1. Authentication and Security Configuration
+
+I implemented the authentication and security configuration for the application.
+
+My contributions included:
+
+- Configuring Spring Security to protect the application's API endpoints.
+- Implementing HTTP Basic Authentication.
+- Connecting authentication with the custom user details service.
+- Configuring BCrypt password encoding to securely store user passwords.
+- Setting up the authentication provider using `DaoAuthenticationProvider`.
+- Enabling method-level security using `@EnableMethodSecurity`.
+- Applying role-based access control to restrict operations according to user roles.
+- Configuring stateless session management so the application does not depend on server-side sessions.
+- Applying security permissions to village-related operations.
+
+### 2. User Management
+
+I implemented the user management functionality to allow administrators to manage system users.
+
+My contributions included:
+
+- Creating user management endpoints.
+- Allowing administrators to create and view users.
+- Implementing operations to retrieve and update user information.
+- Adding the ability to activate and deactivate user accounts.
+- Adding the ability to change user roles.
+- Restricting user management operations to users with the ADMIN role.
+- Applying password encoding when handling user passwords.
+
+The system supports three main roles:
+
+- **ADMIN:** Manages users and has administrative permissions.
+- **EDITOR:** Can perform permitted content management operations.
+- **REVIEWER:** Handles permitted verification and review operations.
+
+### 3. Verification Reviews
+
+I implemented the verification review functionality to allow authorized users to review village information and decide whether submitted records should be accepted or rejected.
+
+My contributions included:
+
+- Implementing the verification review API.
+- Creating verification review records containing the village, record type, record ID, reviewer, decision, review note, and review date.
+- Allowing authorized ADMIN and REVIEWER users to submit verification decisions.
+- Supporting the verification decisions: PENDING, VERIFIED, and REJECTED.
+- Updating the verification status of the related record according to the review decision.
+- Recording who reviewed the record and when the review took place.
+- Applying authorization rules to protect verification operations.
+
+### 4. Data Conflict Management
+
+I implemented the data conflict functionality to help manage situations where different sources provide conflicting information about the same village data.
+
+My contributions included:
+
+- Implementing the data conflict API.
+- Allowing authorized users to report conflicts between data sources.
+- Storing the conflicting information for review.
+- Implementing conflict resolution functionality.
+- Recording the resolution decision and its explanation.
+- Applying role-based permissions to conflict reporting and resolution operations.
+- Testing conflict creation and resolution using different user roles and data sources.
+
+### 5. Audit Logging
+
+I implemented the audit logging functionality to keep track of important actions performed in the system.
+
+My contributions included:
+
+- Implementing the audit log functionality.
+- Recording the user who performed an action.
+- Recording the affected entity type and entity ID.
+- Recording the action performed.
+- Storing old and new values when applicable.
+- Recording the date and time of the action.
+- Restricting access to audit log records according to the security rules.
+- Integrating request ID information with audit logs to help trace requests.
+
+### 6. Request ID Correlation
+
+I implemented request ID correlation to make it easier to trace requests across the application and connect them with their related audit log records.
+
+My contributions included:
+
+- Implementing a request ID filter.
+- Reading the `X-Request-ID` header when it is provided by the client.
+- Generating a UUID when the request does not contain an ID.
+- Adding the request ID to the HTTP response header.
+- Storing the request ID in the logging context using MDC.
+- Connecting the request ID with audit log records.
+- Cleaning up the logging context after processing each request.
+
+### 7. Unified Error Handling and Authentication Errors
+
+I worked on improving how the application handles errors by providing a consistent JSON response format.
+
+My contributions included:
+
+- Creating a structured `ErrorResponse` model.
+- Implementing a global exception handler for API errors.
+- Returning consistent JSON responses for different exception types.
+- Handling authentication failures using a custom JSON authentication entry point.
+- Returning the structured error format for unauthenticated requests (401).
+- Keeping authorization errors and other API errors consistent with the application's error response structure.
+- Adding tests to verify that the expected error responses are returned.
+
+### 8. Testing
+
+I implemented and updated automated tests to verify the security-related features and their expected behavior.
+
+My testing contributions included:
+
+- Writing tests for user management operations.
+- Writing tests for verification review operations.
+- Writing tests for data conflict creation and resolution.
+- Writing tests for audit log functionality.
+- Testing authentication and authorization behavior.
+- Testing that unauthenticated requests return the correct structured 401 response.
+- Testing the unified error response format.
+- Preparing test data by creating the required users, villages, and data sources before running tests.
+- Improving test setup to make tests more independent and reliable.
+
+### 9. Documentation
+
+I contributed to documenting the security and verification features in the project README.
+
+My documentation contributions included:
+
+- Explaining the authentication process.
+- Documenting the available user roles and their permissions.
+- Explaining how the initial administrator account is created.
+- Documenting verification reviews and their possible decisions.
+- Explaining data conflict management.
+- Documenting audit logging and request ID correlation.
+- Updating the security and audit documentation to reflect the implemented functionality.
+
+### 10. Selected Git Contribution Evidence
+
+The following commits show some of my main contributions throughout the project:
+
+| Commit | Contribution |
+|---|---|
+| `da08c0a` | Implement security, verification, conflict and audit modules |
+| `11ca4d0` | Add security tests for audit, conflicts and verification |
+| `a244f33` | Seed village, sources and users for data conflict tests |
+| `4a2a613` | Seed a user before each user controller test |
+| `30ec719` | Seed a village and users before each verification test |
+| `5776852` | Add structured ErrorResponse model |
+| `6b5a48d` | Add a consistent JSON error format for API errors |
+| `7c5564a` | Add JSON authentication entry point for 401 responses |
+| `8f48ae3` | Move JsonAuthenticationEntryPoint to the config package |
+| `cf22c0c` | Return structured error responses for unauthenticated requests |
+| `96f8978` | Test structured 401 authentication responses |
+| `709dcca` | Document authentication, roles, verification, conflicts and audit |
+| `c2d6a25` | Document how the initial administrator is created |
+| `5640b98` | Add request ID correlation to audit logs |
+| `f13c7e2` | Enforce stateless security and village role permissions |
+| `2b9d3ee` | Update security and audit documentation |
+
+Through these contributions, I worked on securing the application, controlling access to its features, supporting data verification and conflict resolution, and improving the traceability and reliability of the system.
 
 ## Real Village Dataset
 
