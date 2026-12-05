@@ -23,7 +23,8 @@ linked to documented sources. Supported record types go through a verification w
 - [Security Note](#security-note)
 - [Team](#team)
 - [Aesha - Detailed Individual Contributions](#aesha---detailed-individual-contributions)
-- - [Seba - Detailed Individual Contributions](#seba---detailed-individual-contributions)
+- [Seba - Detailed Individual Contributions](#seba---detailed-individual-contributions)
+- [Shereen - Detailed Individual Contributions](#shereen---detailed-individual-contributions)
 - [Real Village Dataset](#real-village-dataset)
 - [Final Integration Improvements](#final-integration-improvements---2026-12-05)
 
@@ -411,7 +412,7 @@ Never commit real credentials or the `.env` file.
 | Aesha | Project foundation, database design and migrations, core reference-data APIs, village management, historical names, nearby places, search and pagination, automated testing, Dockerization, architecture and ERDs, core audit and verification, real dataset integration, final integration and performance retesting. [Full individual contributions and Git evidence](#aesha---detailed-individual-contributions) |
 | Seba | Village content modules, content verification and audit, real village data and source collection, data quality review and final integration testing |
 | Shahd | Security, users, verification reviews, data conflicts, error handling |
-| Shereen | Geocoding integration, performance testing, API testing, ADRs, real village data and source collection |
+| Shereen | Geocoding integration and governorate matching, performance testing, bottleneck analysis and authentication optimization, OpenAPI specification and API testing with Apidog, ADRs, real village data and source collection. [Full individual contributions and Git evidence](#shereen---detailed-individual-contributions) |
 
 ## Aesha - Detailed Individual Contributions
 
@@ -961,6 +962,208 @@ All of my commits from both identities can be listed with:
 ```bash
 git log origin/develop --author="12217424@stu.najah.edu" --oneline
 ```
+
+## Shereen - Detailed Individual Contributions
+
+### 1. External Geocoding Integration
+
+- Designed the integration behind a `GeocodingProvider` interface, so the external provider can be
+  replaced without changing the service or the controller.
+- Implemented `NominatimGeocodingProvider` (OpenStreetMap) and the
+  `GET /api/v1/geocoding?villageName=...&governorateName=...` endpoint.
+- Added the resilience mechanisms:
+  - connection timeout (2 s) and read timeout (3 s);
+  - one retry on temporary failures (`@Retryable`);
+  - caching of results (`@Cacheable`);
+  - a rate limiter that allows at most one request per second, following the Nominatim usage policy.
+- Restricted geocoding to `ADMIN` and `EDITOR`, which protects the shared Nominatim quota from
+  anonymous use, and added security integration tests for the access rules and the error format.
+
+Git evidence: c36e0f0, e56766b.
+
+### 2. Geocoding Review: Same-Name Villages and Governorate Matching
+
+- Found that the governorate parameter was used only in the cache key. As a result,
+  `برقة / رام الله والبيرة` returned the coordinates of Burqa in Nablus.
+- Found that Nominatim does not return the governorate in the address of Palestinian villages (only
+  the Oslo area and "West Bank"), so text matching was not possible.
+- Implemented geographic matching:
+  - the governorate boundary is looked up once and kept in memory;
+  - the village is searched only inside the governorate's bounding box;
+  - a result is accepted only if its point lies inside the governorate polygon (`GovernorateArea`).
+- Replaced the unbounded `simple` cache with Caffeine (1,000 entries, 24-hour expiry), and stopped
+  caching "not found" results.
+- Extended the retry to `5xx` responses, kept `429 Too Many Requests` non-retried, and mapped
+  provider failures to `503 Service Unavailable` in the shared error format.
+- Verified against the real Nominatim service: each governorate now returns its own Burqa, and
+  عصيرة الشمالية correctly returns `404`, because OpenStreetMap maps only a road with that name.
+
+Git evidence: a6b6960, 9822862 (`performance/geocoding-test-results.md`, ADR-002 update).
+
+### 3. Performance Testing with k6
+
+- Read test for the public reference-data endpoints.
+- Authenticated write test with a full create, update and delete cycle. Its `setup()` and
+  `teardown()` create and remove a dedicated test village, so existing data is never changed.
+- Authentication overhead test (`auth-overhead-test.js`), which calls the same endpoint with and
+  without HTTP Basic to isolate the cost of authentication.
+- Defined thresholds for the error rate, p95 and checks, and documented average, median, p90, p95,
+  maximum, throughput and error rate for every test.
+
+Git evidence: c36e0f0, 57317c3, a6b6960.
+
+### 4. Bottleneck Analysis and Performance Optimization
+
+- **Bottleneck:** the same endpoint averaged 2.22 ms anonymously and 138.11 ms with HTTP Basic.
+- **Root cause, proven with Java Flight Recorder:** 98–100% of the request-thread CPU samples in the
+  authenticated phase were inside `BCrypt.key`, because HTTP Basic re-checks the password hash on
+  every request.
+- **Optimization:** implemented `CachingDaoAuthenticationProvider`, which remembers a successful
+  password check for 5 minutes without weakening security:
+  - the user is still loaded from the database on every request, so disabling an account or changing
+    a role takes effect immediately;
+  - a password change invalidates the cached check;
+  - failed checks are never cached, so brute force stays slow;
+  - only an HMAC-SHA256 of the password is kept in memory, with a random per-process key;
+  - the cache is bounded to 1,000 entries.
+- Documented the decision and the rejected alternatives (lower BCrypt cost, sessions or tokens,
+  `UserCache`) in ADR-004.
+
+Git evidence: a6b6960, 9822862 (`performance/optimization-results.md`, ADR-004).
+
+### 5. Final Before and After Measurements
+
+- Repeated the measurements after the Content Modules review (#25) and the Security & Logging
+  changes (#26) were merged, because the request ID filter and stateless sessions run on every
+  request.
+- Used identical conditions for both runs: same machine, same database and real dataset, same
+  scripts, a fresh Docker build for each run and a warm-up before each measurement.
+
+| Test | Metric | Before | After |
+|---|---|---:|---:|
+| Authentication overhead (10 VUs, 30 s) | Avg / p95 | 148.14 / 200.37 ms | 4.84 / 9.93 ms |
+| | Throughput | 68 requests/s | 1,999 requests/s |
+| Write workload (5 VUs, 2 min) | Avg / p95 | 84.78 / 93.63 ms | 8.60 / 13.43 ms |
+| | Error rate | 0% | 0% |
+
+- Discarded and documented one run that was affected by a temporary Docker connection reset, and
+  repeated it on the same build with a clean result.
+- Stored the raw k6 summaries of every run in `performance/results/`.
+
+Git evidence: a98921d.
+
+### 6. Compatibility of the Optimization with the Security Changes
+
+- After the stateless security and request ID changes were merged, added integration tests that run
+  through the real security chain with users stored in the test database. They verify that:
+  - three stateless requests trigger only one BCrypt check;
+  - no session or cookie is created, and every response carries its own `X-Request-ID`;
+  - a wrong password, a deactivated account, a role change and a password change are applied
+    immediately after a cached login.
+
+Git evidence: a91e011.
+
+### 7. OpenAPI Specification and API Testing with Apidog
+
+- Wrote the OpenAPI 3 specification covering all 66 API operations, with request and response
+  schemas, the shared error format and HTTP Basic security, and imported it into Apidog.
+- Fixed the validation warnings in Apidog: optional fields were marked as `nullable`, and response
+  schemas were flattened from `allOf` into explicit properties.
+- Built an automated contract check that calls every documented operation against the running
+  application and validates each status code and response body against the schema: 66 of 66
+  operations covered, 0 schema mismatches.
+- Added the missing documented responses that the check found: `409` for deleting a village that
+  still has related data, `503` for geocoding provider failures, and `403` for the new village role
+  rules. Verified the role rules with temporary `EDITOR` and `REVIEWER` accounts.
+- Re-imported the final specification into Apidog and validated the requests there, including
+  geocoding with Basic Auth. Credentials are kept only as local environment values.
+- Reported to the Security owner that any authenticated user could delete a village. This was fixed
+  in #26.
+
+Git evidence: 393e1d0, 15fe3ea, b0c99bb, 7d9f3c1, 8ba1f84 (`docs/api/api-test-results.md`).
+
+### 8. Architecture Decision Records
+
+| ADR | Decision |
+|---|---|
+| ADR-001 | Geocoding provider abstraction with Nominatim as the first provider |
+| ADR-002 | Timeouts, retry, caching, rate limiting and geographic governorate matching |
+| ADR-003 | k6 for load and performance testing |
+| ADR-004 | Caching successful BCrypt password checks for HTTP Basic |
+
+Git evidence: c36e0f0, 9822862.
+
+### 9. Project Documentation
+
+- Wrote the initial README sections for setup, running the tests, the API overview, documentation
+  links, ADRs and performance results.
+- Wrote the performance, geocoding and API test result documents, and updated the geocoding cache
+  description in the architecture document.
+- Removed debug `TRACE` logging and raw k6 output files from the repository.
+
+Git evidence: d9a177d, 0a0cbfc, 5f1bd68, 07594ed.
+
+### 10. Real Village Data Collection
+
+- Collected real data for the five dataset villages together with Seba: Asira ash-Shamaliya,
+  Sebastia, Awarta, Burqa and Jamma'in.
+- Covered location and area, Oslo area classification, local authority, population history,
+  historical periods and events, landmarks, cultural heritage, economic activities, public
+  facilities and neighbouring villages.
+- Used readable and checkable references: ARIJ village profiles, PCBS census results, the 1922 and
+  1931 censuses, Village Statistics 1945, the 1961 Jordanian census, the Survey of Western
+  Palestine, UNESCO and Wikipedia articles with their cited sources.
+- Organized the data in a shared spreadsheet with one sheet per database table and a separate
+  sources sheet, where every value refers to a source key with a clickable link.
+
+### 11. Automated Testing
+
+41 automated tests in 8 test classes:
+
+| Test class | Tests | Scope |
+|---|---:|---|
+| `CachingDaoAuthenticationProviderTest` | 8 | Password check caching and every security rule of the cache |
+| `CachingAuthenticationIntegrationTest` | 6 | The cache with stateless security, request IDs and real users |
+| `GeocodingSecurityIntegrationTest` | 7 | Geocoding roles, validation, 404 and 503 responses |
+| `NominatimGeocodingProviderTest` | 7 | Same-name villages, non-settlement results, unknown governorates |
+| `NominatimResilienceTest` | 6 | Cache, retry on timeout and 5xx, no retry on 429, read timeout |
+| `GovernorateAreaTest` | 5 | Point-in-polygon checks, holes, MultiPolygon and bounding-box fallback |
+| `NominatimRateLimiterTest` | 1 | One request per second |
+| `RetryTest` | 1 | Retry after a connection failure |
+
+External calls are replaced by fake Nominatim responses, so the tests never depend on the internet.
+
+### 12. Git Workflow and Team Integration
+
+- Worked on feature branches (`feature/shereen-integration`, `fix/shereen-openapi-nullable`,
+  `feature/shereen-final-performance`, `docs/shereen-readme-contributions`) and merged through pull
+  requests into `develop` (#14, #17, #24).
+- Merged the latest `develop` into the feature branch before each review and ran the full test suite
+  on the integrated code: 299 tests passing, with no conflicts.
+- Coordinated the shared files with their owners: `SecurityConfig` with Shahd, and the README test
+  count with Aesha.
+
+### 13. Selected Git Contribution Evidence
+
+| Commit | Files Changed | Insertions | Scope |
+|---|---:|---:|---|
+| c36e0f0 | 19 | 631* | Geocoding integration, resilience, read test and ADR-001 to ADR-003 |
+| e56766b | 3 | 99 | Geocoding access rules and security integration tests |
+| 57317c3 | 4 | 247 | Authenticated k6 write test and results |
+| 393e1d0 | 1 | 1,244 | OpenAPI specification for all 66 operations |
+| d9a177d | 1 | 163 | README setup, testing, API overview and performance sections |
+| b0c99bb | 1 | 144 | OpenAPI schemas without `allOf` for Apidog |
+| a6b6960 | 14 | 1,197 | Password check caching, governorate matching and tests |
+| 9822862 | 10 | 1,016 | Optimization analysis, ADR-004 and geocoding documentation |
+| a98921d | 9 | 796 | Final before and after measurements |
+| a91e011 | 1 | 141 | Integration tests for the cache with stateless security |
+
+\* Git reports 11,975 insertions for c36e0f0. 11,344 of them were a raw k6 output file that was
+later removed from the repository (07594ed), so they are not counted here.
+
+In total, 16 non-merge commits on `develop` (as of 2026-12-05), in addition to merge commits for
+integrating `develop` into the feature branches. Insertion counts indicate change scope, not code
+quality or productivity.
 
 ## Real Village Dataset
 
