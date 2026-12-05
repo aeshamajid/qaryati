@@ -553,9 +553,9 @@ paths:
       summary: Search and list villages, paginated (public)
       security: []
       parameters:
-        - { name: search, in: query, schema: { type: string } }
+        - { name: search, in: query, description: "Case-insensitive partial search across current Arabic and English village names and historical or alternative names.", schema: { type: string } }
         - { name: governorateId, in: query, schema: { type: integer, format: int64 } }
-        - { name: status, in: query, schema: { $ref: '#/components/schemas/VerificationStatus' } }
+        - { name: status, in: query, description: 'Case-insensitive status filter. Blank values are ignored. Invalid values return HTTP 400.', schema: { $ref: '#/components/schemas/VerificationStatus' } }
         - { name: page, in: query, schema: { type: integer, default: 0 } }
         - { name: size, in: query, schema: { type: integer, default: 10 } }
         - { name: sortBy, in: query, schema: { type: string, default: id } }
